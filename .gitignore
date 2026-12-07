@@ -1,0 +1,18 @@
+# Variáveis de ambiente (nunca commitar chaves reais)
+.env
+.env.*
+!.env.example
+
+# Rust / Backend
+backend/target/
+**/*.rs.bk
+
+# Android (chaves de assinatura de release)
+*.jks
+*.keystore
+
+# Sistema operacional e arquivos temporários
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp

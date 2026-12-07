@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Caminhos de arquivo que podem ser compartilhados de forma segura com outros apps
+    (como o aplicativo nativo de Câmera do Android) via FileProvider.
+-->
+<paths>
+    <cache-path
+        name="plate_photos"
+        path="plates/" />
+</paths>

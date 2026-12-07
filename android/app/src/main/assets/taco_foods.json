@@ -1,0 +1,317 @@
+[
+  {
+    "id": "arroz_branco_cozido",
+    "name": "Arroz branco cozido",
+    "category": "Cereais e Massas",
+    "carbs_per_100g": 28.1,
+    "unit_name": "colher de sopa",
+    "unit_grams": 25.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "arroz_integral_cozido",
+    "name": "Arroz integral cozido",
+    "category": "Cereais e Massas",
+    "carbs_per_100g": 25.8,
+    "unit_name": "colher de sopa",
+    "unit_grams": 25.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "feijao_carioca_cozido",
+    "name": "Feijão carioca cozido",
+    "category": "Leguminosas",
+    "carbs_per_100g": 13.6,
+    "unit_name": "concha média",
+    "unit_grams": 86.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "feijao_preto_cozido",
+    "name": "Feijão preto cozido",
+    "category": "Leguminosas",
+    "carbs_per_100g": 14.0,
+    "unit_name": "concha média",
+    "unit_grams": 86.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "macarrao_cozido",
+    "name": "Macarrão de trigo cozido",
+    "category": "Cereais e Massas",
+    "carbs_per_100g": 30.8,
+    "unit_name": "pegador",
+    "unit_grams": 110.0,
+    "source": "TACO/TBCA (referência cozido)"
+  },
+  {
+    "id": "cuscuz_milho_cozido",
+    "name": "Cuscuz de milho cozido",
+    "category": "Cereais e Massas",
+    "carbs_per_100g": 25.3,
+    "unit_name": "fatia média",
+    "unit_grams": 100.0,
+    "source": "TBCA/TACO (preparação típica)"
+  },
+  {
+    "id": "aveia_flocos",
+    "name": "Aveia em flocos crua",
+    "category": "Cereais e Massas",
+    "carbs_per_100g": 66.6,
+    "unit_name": "colher de sopa",
+    "unit_grams": 15.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "farinha_mandioca_torrada",
+    "name": "Farinha de mandioca torrada",
+    "category": "Farinhas e Raízes",
+    "carbs_per_100g": 89.2,
+    "unit_name": "colher de sopa",
+    "unit_grams": 16.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "farofa_pronta",
+    "name": "Farofa de mandioca pronta",
+    "category": "Farinhas e Raízes",
+    "carbs_per_100g": 80.2,
+    "unit_name": "colher de sopa",
+    "unit_grams": 15.0,
+    "source": "TBCA (USP)"
+  },
+  {
+    "id": "batata_inglesa_cozida",
+    "name": "Batata inglesa cozida",
+    "category": "Farinhas e Raízes",
+    "carbs_per_100g": 11.9,
+    "unit_name": "unidade média",
+    "unit_grams": 140.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "batata_inglesa_frita",
+    "name": "Batata inglesa frita",
+    "category": "Farinhas e Raízes",
+    "carbs_per_100g": 35.6,
+    "unit_name": "porção pequena",
+    "unit_grams": 80.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "pure_de_batata",
+    "name": "Purê de batata",
+    "category": "Farinhas e Raízes",
+    "carbs_per_100g": 14.5,
+    "unit_name": "colher de servir",
+    "unit_grams": 45.0,
+    "source": "TBCA (USP)"
+  },
+  {
+    "id": "mandioca_cozida",
+    "name": "Mandioca cozida (aipim/macaxeira)",
+    "category": "Farinhas e Raízes",
+    "carbs_per_100g": 30.1,
+    "unit_name": "pedaço médio",
+    "unit_grams": 100.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "batata_doce_cozida",
+    "name": "Batata-doce cozida",
+    "category": "Farinhas e Raízes",
+    "carbs_per_100g": 18.4,
+    "unit_name": "fatia média",
+    "unit_grams": 70.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "pao_frances",
+    "name": "Pão francês",
+    "category": "Pães e Lanches",
+    "carbs_per_100g": 58.6,
+    "unit_name": "unidade",
+    "unit_grams": 50.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "pao_forma_integral",
+    "name": "Pão de forma integral",
+    "category": "Pães e Lanches",
+    "carbs_per_100g": 49.9,
+    "unit_name": "fatia",
+    "unit_grams": 25.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "tapioca_goma",
+    "name": "Tapioca (goma hidratada)",
+    "category": "Pães e Lanches",
+    "carbs_per_100g": 54.0,
+    "unit_name": "colher de sopa",
+    "unit_grams": 20.0,
+    "source": "TBCA (USP)"
+  },
+  {
+    "id": "pao_de_queijo",
+    "name": "Pão de queijo assado",
+    "category": "Pães e Lanches",
+    "carbs_per_100g": 34.2,
+    "unit_name": "unidade média",
+    "unit_grams": 40.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "frango_peito_grelhado",
+    "name": "Peito de frango grelhado",
+    "category": "Carnes e Ovos",
+    "carbs_per_100g": 0.0,
+    "unit_name": "filé médio",
+    "unit_grams": 120.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "carne_bovina_grelhada",
+    "name": "Carne bovina grelhada (contra-filé/patinho)",
+    "category": "Carnes e Ovos",
+    "carbs_per_100g": 0.0,
+    "unit_name": "bife médio",
+    "unit_grams": 100.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "peixe_grelhado",
+    "name": "Peixe grelhado (tilápia/pescada)",
+    "category": "Carnes e Ovos",
+    "carbs_per_100g": 0.0,
+    "unit_name": "filé médio",
+    "unit_grams": 120.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "ovo_cozido",
+    "name": "Ovo de galinha cozido",
+    "category": "Carnes e Ovos",
+    "carbs_per_100g": 0.6,
+    "unit_name": "unidade",
+    "unit_grams": 50.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "queijo_minas_frescal",
+    "name": "Queijo minas frescal",
+    "category": "Laticínios",
+    "carbs_per_100g": 3.2,
+    "unit_name": "fatia média",
+    "unit_grams": 30.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "leite_integral",
+    "name": "Leite de vaca integral",
+    "category": "Laticínios",
+    "carbs_per_100g": 4.7,
+    "unit_name": "copo americano",
+    "unit_grams": 200.0,
+    "source": "TBCA/TACO"
+  },
+  {
+    "id": "alface_crua",
+    "name": "Alface crua",
+    "category": "Hortaliças",
+    "carbs_per_100g": 1.7,
+    "unit_name": "folha média",
+    "unit_grams": 10.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "tomate_cru",
+    "name": "Tomate cru",
+    "category": "Hortaliças",
+    "carbs_per_100g": 3.1,
+    "unit_name": "fatia",
+    "unit_grams": 15.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "cenoura_cozida",
+    "name": "Cenoura cozida",
+    "category": "Hortaliças",
+    "carbs_per_100g": 6.7,
+    "unit_name": "colher de sopa",
+    "unit_grams": 25.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "brocolis_cozido",
+    "name": "Brócolis cozido",
+    "category": "Hortaliças",
+    "carbs_per_100g": 4.4,
+    "unit_name": "ramo médio",
+    "unit_grams": 30.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "abobora_cozida",
+    "name": "Abóbora cabotian cozida",
+    "category": "Hortaliças",
+    "carbs_per_100g": 10.8,
+    "unit_name": "colher de servir",
+    "unit_grams": 45.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "banana_prata",
+    "name": "Banana prata crua",
+    "category": "Frutas",
+    "carbs_per_100g": 26.0,
+    "unit_name": "unidade média",
+    "unit_grams": 70.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "maca_com_casca",
+    "name": "Maçã com casca",
+    "category": "Frutas",
+    "carbs_per_100g": 15.2,
+    "unit_name": "unidade média",
+    "unit_grams": 130.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "laranja_pera",
+    "name": "Laranja pera",
+    "category": "Frutas",
+    "carbs_per_100g": 8.9,
+    "unit_name": "unidade média",
+    "unit_grams": 140.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "feijoada",
+    "name": "Feijoada (preparo tradicional)",
+    "category": "Pratos Prontos",
+    "carbs_per_100g": 11.5,
+    "unit_name": "concha média",
+    "unit_grams": 130.0,
+    "source": "TBCA (USP)"
+  },
+  {
+    "id": "lasanha_bolonhesa",
+    "name": "Lasanha à bolonhesa",
+    "category": "Pratos Prontos",
+    "carbs_per_100g": 18.0,
+    "unit_name": "pedaço médio",
+    "unit_grams": 200.0,
+    "source": "TBCA (USP)"
+  },
+  {
+    "id": "pizza_mussarela",
+    "name": "Pizza de mussarela",
+    "category": "Pratos Prontos",
+    "carbs_per_100g": 28.0,
+    "unit_name": "fatia",
+    "unit_grams": 100.0,
+    "source": "TBCA (USP)"
+  }
+]
