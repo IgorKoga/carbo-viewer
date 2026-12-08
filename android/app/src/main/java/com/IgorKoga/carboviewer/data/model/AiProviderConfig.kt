@@ -12,7 +12,7 @@ enum class AiProvider(
     GEMINI(
         id = "gemini",
         displayName = "Google Gemini",
-        defaultModel = "gemini-2.5-flash",
+        defaultModel = "gemini-4-hydrogen",
         apiKeyHint = "Ex: AIzaSy..."
     ),
     OPENAI(

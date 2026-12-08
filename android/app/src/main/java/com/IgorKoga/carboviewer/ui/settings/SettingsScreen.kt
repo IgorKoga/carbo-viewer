@@ -904,11 +904,11 @@ private fun SettingsScreenPreview() {
         SettingsScreenContent(
             uiState = SettingsUiState(
                 selectedProvider = AiProvider.GEMINI,
-                modelInput = "gemini-2.5-flash",
+                modelInput = "gemini-4-hydrogen",
                 apiKeyInput = "AIzaSyDemoKey1234",
                 savedSettings = AiSettings(
                     provider = AiProvider.GEMINI,
-                    model = "gemini-2.5-flash",
+                    model = "gemini-4-hydrogen",
                     apiKey = "AIzaSyDemoKey1234"
                 ),
                 statusMessage = "Configurações salvas neste dispositivo.",
