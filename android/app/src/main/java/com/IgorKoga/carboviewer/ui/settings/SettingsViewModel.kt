@@ -15,8 +15,8 @@ import kotlinx.coroutines.launch
 /**
  * ViewModel responsável pela seção de Configurações ([SettingsScreen]).
  *
- * Gerencia a edição e persistência local da chave de API/provedor escolhido pelo usuário,
- * além do teste de conexão com o backend Rust (`GET /health`).
+ * Gerencia a persistência local das credenciais de IA e o teste direto de conexão
+ * do celular para o provedor escolhido (sem precisar de servidor no PC).
  */
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -31,6 +31,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             selectedProvider = saved.provider,
             modelInput = saved.model,
             apiKeyInput = saved.apiKey,
+            customBaseUrlInput = saved.customBaseUrl,
             savedSettings = saved
         )
     }
@@ -47,7 +48,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             current.copy(
                 selectedProvider = provider,
                 modelInput = nextModel,
-                statusMessage = null
+                statusMessage = null,
+                connectionStatusMessage = null
             )
         }
     }
@@ -60,19 +62,25 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         _uiState.update { it.copy(apiKeyInput = apiKey, statusMessage = null) }
     }
 
+    fun onCustomBaseUrlChange(url: String) {
+        _uiState.update { it.copy(customBaseUrlInput = url, statusMessage = null) }
+    }
+
     /** Salva as configurações localmente no aparelho. */
     fun saveSettings() {
         val current = _uiState.value
         val newSettings = AiSettings(
             provider = current.selectedProvider,
             model = current.modelInput.trim(),
-            apiKey = current.apiKeyInput.trim()
+            apiKey = current.apiKeyInput.trim(),
+            customBaseUrl = current.customBaseUrlInput.trim()
         )
         repository.saveAiSettings(newSettings)
         _uiState.update {
             it.copy(
                 modelInput = newSettings.model,
                 apiKeyInput = newSettings.apiKey,
+                customBaseUrlInput = newSettings.customBaseUrl,
                 savedSettings = newSettings,
                 statusMessage = "Configurações salvas neste dispositivo."
             )
@@ -86,31 +94,40 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             it.copy(
                 apiKeyInput = "",
                 savedSettings = updated,
-                statusMessage = "Chave de API removida do dispositivo."
+                statusMessage = "Chave de API removida do dispositivo.",
+                connectionStatusMessage = null
             )
         }
     }
 
-    /** Testa se o servidor Rust está respondendo em `GET /health`. */
-    fun checkBackendHealth() {
+    /** Testa diretamente a conexão e a chave de API junto ao provedor configurado. */
+    fun testAiConnection() {
+        val current = _uiState.value
+        val candidateSettings = AiSettings(
+            provider = current.selectedProvider,
+            model = current.modelInput.trim(),
+            apiKey = current.apiKeyInput.trim(),
+            customBaseUrl = current.customBaseUrlInput.trim()
+        )
+
         viewModelScope.launch {
             _uiState.update {
-                it.copy(isTestingBackend = true, backendHealthMessage = null)
+                it.copy(isTestingConnection = true, connectionStatusMessage = null)
             }
-            repository.checkBackendHealth()
-                .onSuccess { status ->
+            repository.testAiConnection(candidateSettings)
+                .onSuccess { message ->
                     _uiState.update {
                         it.copy(
-                            isTestingBackend = false,
-                            backendHealthMessage = "Servidor conectado! Status: $status"
+                            isTestingConnection = false,
+                            connectionStatusMessage = message
                         )
                     }
                 }
                 .onFailure { error ->
                     _uiState.update {
                         it.copy(
-                            isTestingBackend = false,
-                            backendHealthMessage = "Sem resposta do servidor (${error.localizedMessage ?: "erro"})."
+                            isTestingConnection = false,
+                            connectionStatusMessage = error.localizedMessage ?: "Não foi possível conectar à API."
                         )
                     }
                 }

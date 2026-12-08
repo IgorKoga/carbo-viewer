@@ -1,24 +1,37 @@
 package com.IgorKoga.carboviewer.ui.plates
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BookmarkAdded
 import androidx.compose.material.icons.outlined.Check
@@ -31,28 +44,19 @@ import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.RestaurantMenu
 import androidx.compose.material.icons.outlined.Scale
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -66,13 +70,27 @@ import com.IgorKoga.carboviewer.data.model.PlateItemMeasureMode
 import com.IgorKoga.carboviewer.data.model.PlateNutritionCalculator
 import com.IgorKoga.carboviewer.data.model.ResolvedPlateItem
 import com.IgorKoga.carboviewer.data.model.SavedPlate
+import com.IgorKoga.carboviewer.ui.components.AnimatedCarbMetric
+import com.IgorKoga.carboviewer.ui.components.CarboPanel
+import com.IgorKoga.carboviewer.ui.components.CarboPillChip
+import com.IgorKoga.carboviewer.ui.components.CarboSegmentedControl
+import com.IgorKoga.carboviewer.ui.components.EditorialEmptyState
+import com.IgorKoga.carboviewer.ui.components.EditorialScreenHeader
+import com.IgorKoga.carboviewer.ui.components.HairlineSectionHeader
+import com.IgorKoga.carboviewer.ui.components.LabeledFieldBlock
+import com.IgorKoga.carboviewer.ui.components.MonoStatusBadge
+import com.IgorKoga.carboviewer.ui.components.SubFlowHeader
+import com.IgorKoga.carboviewer.ui.components.TactilePrimaryButton
+import com.IgorKoga.carboviewer.ui.components.TactileSecondaryButton
+import com.IgorKoga.carboviewer.ui.components.tactilePress
+import com.IgorKoga.carboviewer.ui.theme.CarboMonoStyles
+import com.IgorKoga.carboviewer.ui.theme.CarboTheme
 import com.IgorKoga.carboviewer.ui.theme.CarboViewerTheme
 import java.util.Locale
 
 /**
- * Aba intermediária "Meus Pratos": permite cadastrar refeições completas
- * (por gramas, unidades caseiras ou peso total do prato) e repeti-las no dia a dia
- * adicionando ou removendo itens sem precisar reescanear.
+ * Aba "Meus Pratos": cadastro de refeições recorrentes (gramas, unidades caseiras ou
+ * peso total) e repetição rápida no dia a dia com ajustes sem alterar o modelo salvo.
  */
 @Composable
 fun PlatesScreen(
@@ -157,86 +175,104 @@ fun PlatesScreenContent(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        if (uiState.feedbackMessage != null) {
-            FeedbackBanner(
-                message = uiState.feedbackMessage,
-                onDismiss = onDismissFeedback
-            )
+        AnimatedVisibility(
+            visible = uiState.feedbackMessage != null,
+            enter = fadeIn(tween(180)) + expandVertically(),
+            exit = fadeOut(tween(140)) + shrinkVertically()
+        ) {
+            uiState.feedbackMessage?.let { msg ->
+                FeedbackBanner(
+                    message = msg,
+                    onDismiss = onDismissFeedback
+                )
+            }
         }
 
-        when (uiState.screenMode) {
-            PlatesScreenMode.LIST -> {
-                PlatesListView(
-                    savedPlates = uiState.savedPlates,
-                    dailySession = uiState.dailySession,
-                    dailyCalculation = uiState.dailyCalculation,
-                    onOpenSettingsClick = onOpenSettingsClick,
-                    onStartCreatePlate = onStartCreatePlate,
-                    onOpenActiveDailyClick = onOpenActiveDailyClick,
-                    onRepeatPlateClick = onRepeatPlateClick,
-                    onStartEditPlate = onStartEditPlate,
-                    onDeletePlateClick = onDeletePlateClick
-                )
-            }
+        AnimatedContent(
+            targetState = uiState.screenMode,
+            transitionSpec = {
+                fadeIn(tween(200)).togetherWith(fadeOut(tween(140)))
+            },
+            label = "plates_screen_mode"
+        ) { mode ->
+            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                when (mode) {
+                    PlatesScreenMode.LIST -> {
+                        PlatesListView(
+                            savedPlates = uiState.savedPlates,
+                            dailySession = uiState.dailySession,
+                            dailyCalculation = uiState.dailyCalculation,
+                            onOpenSettingsClick = onOpenSettingsClick,
+                            onStartCreatePlate = onStartCreatePlate,
+                            onOpenActiveDailyClick = onOpenActiveDailyClick,
+                            onRepeatPlateClick = onRepeatPlateClick,
+                            onStartEditPlate = onStartEditPlate,
+                            onDeletePlateClick = onDeletePlateClick
+                        )
+                    }
 
-            PlatesScreenMode.EDITOR -> {
-                PlateEditorView(
-                    editor = uiState.editor,
-                    itemDraft = uiState.itemDraft,
-                    onReturnToListClick = onReturnToListClick,
-                    onEditorNameChange = onEditorNameChange,
-                    onEditorTotalWeightChange = onEditorTotalWeightChange,
-                    onSaveEditorPlateClick = onSaveEditorPlateClick,
-                    onFoodSourceTabSelected = onFoodSourceTabSelected,
-                    onSearchQueryChange = onSearchQueryChange,
-                    onFoodSelected = onFoodSelected,
-                    onCustomNameChange = onCustomNameChange,
-                    onCustomCarbsPer100gChange = onCustomCarbsPer100gChange,
-                    onMeasureModeSelected = onMeasureModeSelected,
-                    onDraftGramsChange = onDraftGramsChange,
-                    onDraftUnitCountChange = onDraftUnitCountChange,
-                    onDraftUnitNameChange = onDraftUnitNameChange,
-                    onDraftGramsPerUnitChange = onDraftGramsPerUnitChange,
-                    onAddDraftItemClick = onAddDraftItemClick,
-                    onAdjustItemQuantity = onAdjustItemQuantity,
-                    onRemoveItemClick = onRemoveItemClick
-                )
-            }
+                    PlatesScreenMode.EDITOR -> {
+                        PlateEditorView(
+                            editor = uiState.editor,
+                            itemDraft = uiState.itemDraft,
+                            onReturnToListClick = onReturnToListClick,
+                            onEditorNameChange = onEditorNameChange,
+                            onEditorTotalWeightChange = onEditorTotalWeightChange,
+                            onSaveEditorPlateClick = onSaveEditorPlateClick,
+                            onFoodSourceTabSelected = onFoodSourceTabSelected,
+                            onSearchQueryChange = onSearchQueryChange,
+                            onFoodSelected = onFoodSelected,
+                            onCustomNameChange = onCustomNameChange,
+                            onCustomCarbsPer100gChange = onCustomCarbsPer100gChange,
+                            onMeasureModeSelected = onMeasureModeSelected,
+                            onDraftGramsChange = onDraftGramsChange,
+                            onDraftUnitCountChange = onDraftUnitCountChange,
+                            onDraftUnitNameChange = onDraftUnitNameChange,
+                            onDraftGramsPerUnitChange = onDraftGramsPerUnitChange,
+                            onAddDraftItemClick = onAddDraftItemClick,
+                            onAdjustItemQuantity = onAdjustItemQuantity,
+                            onRemoveItemClick = onRemoveItemClick
+                        )
+                    }
 
-            PlatesScreenMode.DAILY_SESSION -> {
-                val session = uiState.dailySession
-                val calc = uiState.dailyCalculation
-                if (session != null && calc != null) {
-                    DailyMealSessionView(
-                        session = session,
-                        totalWeightInput = uiState.dailySessionTotalWeightInput,
-                        calculation = calc,
-                        itemDraft = uiState.itemDraft,
-                        onReturnToListClick = onReturnToListClick,
-                        onDailyTotalWeightChange = onDailyTotalWeightChange,
-                        onResetDailyClick = onResetDailyClick,
-                        onOverwriteTemplateClick = onOverwriteTemplateClick,
-                        onFinishDailyClick = onFinishDailyClick,
-                        onFoodSourceTabSelected = onFoodSourceTabSelected,
-                        onSearchQueryChange = onSearchQueryChange,
-                        onFoodSelected = onFoodSelected,
-                        onCustomNameChange = onCustomNameChange,
-                        onCustomCarbsPer100gChange = onCustomCarbsPer100gChange,
-                        onMeasureModeSelected = onMeasureModeSelected,
-                        onDraftGramsChange = onDraftGramsChange,
-                        onDraftUnitCountChange = onDraftUnitCountChange,
-                        onDraftUnitNameChange = onDraftUnitNameChange,
-                        onDraftGramsPerUnitChange = onDraftGramsPerUnitChange,
-                        onAddDraftItemClick = onAddDraftItemClick,
-                        onAdjustItemQuantity = onAdjustItemQuantity,
-                        onRemoveItemClick = onRemoveItemClick
-                    )
+                    PlatesScreenMode.DAILY_SESSION -> {
+                        val session = uiState.dailySession
+                        val calc = uiState.dailyCalculation
+                        if (session != null && calc != null) {
+                            DailyMealSessionView(
+                                session = session,
+                                totalWeightInput = uiState.dailySessionTotalWeightInput,
+                                calculation = calc,
+                                itemDraft = uiState.itemDraft,
+                                onReturnToListClick = onReturnToListClick,
+                                onDailyTotalWeightChange = onDailyTotalWeightChange,
+                                onResetDailyClick = onResetDailyClick,
+                                onOverwriteTemplateClick = onOverwriteTemplateClick,
+                                onFinishDailyClick = onFinishDailyClick,
+                                onFoodSourceTabSelected = onFoodSourceTabSelected,
+                                onSearchQueryChange = onSearchQueryChange,
+                                onFoodSelected = onFoodSelected,
+                                onCustomNameChange = onCustomNameChange,
+                                onCustomCarbsPer100gChange = onCustomCarbsPer100gChange,
+                                onMeasureModeSelected = onMeasureModeSelected,
+                                onDraftGramsChange = onDraftGramsChange,
+                                onDraftUnitCountChange = onDraftUnitCountChange,
+                                onDraftUnitNameChange = onDraftUnitNameChange,
+                                onDraftGramsPerUnitChange = onDraftGramsPerUnitChange,
+                                onAddDraftItemClick = onAddDraftItemClick,
+                                onAdjustItemQuantity = onAdjustItemQuantity,
+                                onRemoveItemClick = onRemoveItemClick
+                            )
+                        }
+                    }
                 }
             }
         }
+
+        Spacer(modifier = Modifier.height(8.dp))
     }
 }
 
@@ -252,87 +288,73 @@ private fun PlatesListView(
     onStartEditPlate: (String) -> Unit,
     onDeletePlateClick: (String) -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = "Meus Pratos",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Cadastre pratos prontos para repetir sempre que precisar.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        IconButton(onClick = onOpenSettingsClick) {
-            Icon(
-                imageVector = Icons.Outlined.Settings,
-                contentDescription = "Abrir configurações"
-            )
-        }
-    }
+    EditorialScreenHeader(
+        eyebrow = "Biblioteca pessoal",
+        title = "Meus pratos",
+        subtitle = "Monte refeições recorrentes uma vez e ajuste em segundos quando repetir.",
+        onOpenSettingsClick = onOpenSettingsClick
+    )
 
     if (dailySession != null && dailyCalculation != null) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-            )
+        CarboPanel(
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+            borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "Refeição de hoje em aberto",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Text(
+                    text = "REFEIÇÃO DE HOJE EM ABERTO",
+                    style = CarboMonoStyles.eyebrow,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = dailySession.plateName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "${dailySession.items.size} itens • ${formatDecimal(dailyCalculation.totalGrams)} g",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                     Text(
-                        text = "${formatDecimal(dailyCalculation.totalCarbsGrams)} g carb",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        text = dailySession.plateName,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "${dailySession.items.size} itens · ${formatDecimal(dailyCalculation.totalGrams)} g",
+                        style = CarboMonoStyles.metricSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Button(
-                    onClick = onOpenActiveDailyClick,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Continuar ajustando refeição de hoje")
-                }
+
+                Text(
+                    text = "${formatDecimal(dailyCalculation.totalCarbsGrams)} g",
+                    style = CarboMonoStyles.metricLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            TactilePrimaryButton(
+                onClick = onOpenActiveDailyClick,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Continuar ajustando hoje")
             }
         }
     }
 
-    Button(
+    TactilePrimaryButton(
         onClick = onStartCreatePlate,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -346,39 +368,20 @@ private fun PlatesListView(
     }
 
     if (savedPlates.isEmpty()) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-            )
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.RestaurantMenu,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(36.dp)
-                )
-                Text(
-                    text = "Nenhum prato cadastrado ainda",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "Monte um prato informando os alimentos em gramas, unidades (ex: 2 bifes) ou o peso total. Depois é só repetir com um toque e ajustar o que mudou no dia.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+        EditorialEmptyState(
+            eyebrow = "Sem modelos salvos",
+            title = "Crie seu primeiro prato",
+            description = "Informe alimentos em gramas, unidades caseiras (ex: 2 bifes médios) ou apenas o peso total. Depois repita com um toque e ajuste só o que mudou.",
+            icon = Icons.Outlined.RestaurantMenu
+        )
     } else {
+        HairlineSectionHeader(
+            label = "Modelos salvos",
+            trailing = { MonoStatusBadge(text = "${savedPlates.size}") }
+        )
+
         savedPlates.forEach { cardUi ->
-            SavedPlateCard(
+            SavedPlateItemPanel(
                 cardUi = cardUi,
                 onRepeatClick = { onRepeatPlateClick(cardUi.plate.id) },
                 onEditClick = { onStartEditPlate(cardUi.plate.id) },
@@ -389,7 +392,7 @@ private fun PlatesListView(
 }
 
 @Composable
-private fun SavedPlateCard(
+private fun SavedPlateItemPanel(
     cardUi: SavedPlateCardUi,
     onRepeatClick: () -> Unit,
     onEditClick: () -> Unit,
@@ -397,110 +400,138 @@ private fun SavedPlateCard(
 ) {
     val plate = cardUi.plate
     val calc = cardUi.calculation
+    val carboColors = CarboTheme.colors
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+    CarboPanel {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = plate.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "${plate.items.size} itens • ${formatDecimal(calc.totalGrams)} g estimados",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Text(
-                        text = "${formatDecimal(calc.totalCarbsGrams)} g carb",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
-                }
+                Text(
+                    text = plate.name,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "${plate.items.size} itens · ${formatDecimal(calc.totalGrams)} g estimados",
+                    style = CarboMonoStyles.metricSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
-            HorizontalDivider()
+            Spacer(modifier = Modifier.width(12.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                calc.resolvedItems.take(4).forEach { resolved ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+            MonoStatusBadge(
+                text = "${formatDecimal(calc.totalCarbsGrams)} g carb",
+                highlighted = true
+            )
+        }
+
+        HorizontalDivider(thickness = 1.dp, color = carboColors.hairlineBorder)
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            calc.resolvedItems.take(4).forEach { resolved ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "• ${resolved.item.name} (${describeItemPortion(resolved)})",
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.weight(1f)
+                            text = resolved.item.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "${formatDecimal(resolved.carbsGrams)} g",
+                            text = describeItemPortion(resolved),
                             style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                }
-                if (calc.resolvedItems.size > 4) {
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "+ ${calc.resolvedItems.size - 4} item(ns) no prato",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "${formatDecimal(resolved.carbsGrams)} g",
+                        style = CarboMonoStyles.metricSmall,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
+            if (calc.resolvedItems.size > 4) {
+                Text(
+                    text = "+ ${calc.resolvedItems.size - 4} item(ns) neste modelo",
+                    style = CarboMonoStyles.eyebrow,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TactilePrimaryButton(
+                onClick = onRepeatClick,
+                modifier = Modifier.weight(1f)
             ) {
-                Button(
-                    onClick = onRepeatClick,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Replay,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Repetir hoje")
-                }
-
-                OutlinedButton(onClick = onEditClick) {
-                    Icon(
-                        imageVector = Icons.Outlined.Edit,
-                        contentDescription = "Editar prato",
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-
-                IconButton(onClick = onDeleteClick) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = "Excluir prato"
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Outlined.Replay,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Repetir hoje")
             }
+
+            CompactIconAction(
+                icon = Icons.Outlined.Edit,
+                contentDescription = "Editar prato",
+                onClick = onEditClick
+            )
+
+            CompactIconAction(
+                icon = Icons.Outlined.DeleteOutline,
+                contentDescription = "Excluir prato",
+                onClick = onDeleteClick,
+                tint = MaterialTheme.colorScheme.error
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactIconAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val carboColors = CarboTheme.colors
+
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(14.dp),
+        color = carboColors.recessedSurface,
+        border = BorderStroke(1.dp, carboColors.hairlineBorder),
+        modifier = Modifier
+            .size(52.dp)
+            .tactilePress(interactionSource)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }
@@ -527,58 +558,50 @@ private fun PlateEditorView(
     onAdjustItemQuantity: (String, Double) -> Unit,
     onRemoveItemClick: (String) -> Unit
 ) {
-    SubScreenHeader(
+    SubFlowHeader(
+        eyebrow = if (editor.editingPlateId == null) "Novo modelo" else "Editar modelo",
         title = if (editor.editingPlateId == null) "Cadastrar prato" else "Editar prato",
-        subtitle = "Monte os itens por gramas, unidades ou peso total do prato.",
+        subtitle = "Combine itens por gramas, unidades ou peso total do prato.",
         onBackClick = onReturnToListClick
     )
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            OutlinedTextField(
-                value = editor.nameInput,
-                onValueChange = onEditorNameChange,
-                label = { Text("Nome do prato") },
-                placeholder = { Text("Ex: Almoço de trabalho") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        LabeledFieldBlock(
+            label = "Nome do prato",
+            value = editor.nameInput,
+            onValueChange = onEditorNameChange,
+            placeholder = "Ex: Almoço de trabalho"
+        )
 
-            OutlinedTextField(
-                value = editor.totalWeightInput,
-                onValueChange = onEditorTotalWeightChange,
-                label = { Text("Peso total aproximado do prato (opcional)") },
-                placeholder = { Text("Ex: 450") },
-                leadingIcon = {
-                    Icon(imageVector = Icons.Outlined.Scale, contentDescription = null)
-                },
-                suffix = { Text("g") },
-                supportingText = {
-                    Text("Usado automaticamente para itens marcados como \"Peso do prato\".")
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+        LabeledFieldBlock(
+            label = "Peso total aproximado (opcional)",
+            value = editor.totalWeightInput,
+            onValueChange = onEditorTotalWeightChange,
+            placeholder = "Ex: 450",
+            helperText = "Distribui automaticamente itens marcados como \"Peso do prato\".",
+            suffixText = "g",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Outlined.Scale,
+                    contentDescription = null,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+        )
     }
 
-    PlateCalculationSummaryCard(
-        title = "Resumo do prato",
+    PlateCalculationSummarySection(
+        sectionLabel = "Composição do prato",
         calculation = editor.calculation,
         emptyText = "Adicione pelo menos um alimento abaixo para calcular os carboidratos.",
         onAdjustItemQuantity = onAdjustItemQuantity,
         onRemoveItemClick = onRemoveItemClick
     )
 
-    ItemDraftBuilderCard(
-        title = "Adicionar alimento ao prato",
+    ItemDraftBuilderPanel(
+        eyebrow = "Adicionar ingrediente",
+        title = "Novo alimento ao prato",
         draft = itemDraft,
         onFoodSourceTabSelected = onFoodSourceTabSelected,
         onSearchQueryChange = onSearchQueryChange,
@@ -593,7 +616,7 @@ private fun PlateEditorView(
         onAddDraftItemClick = onAddDraftItemClick
     )
 
-    Button(
+    TactilePrimaryButton(
         onClick = onSaveEditorPlateClick,
         enabled = editor.canSave,
         modifier = Modifier.fillMaxWidth()
@@ -633,35 +656,39 @@ private fun DailyMealSessionView(
     onAdjustItemQuantity: (String, Double) -> Unit,
     onRemoveItemClick: (String) -> Unit
 ) {
-    SubScreenHeader(
+    SubFlowHeader(
+        eyebrow = "Refeição de hoje",
         title = session.plateName,
-        subtitle = "Refeição de hoje: adicione, remova ou ajuste itens sem alterar o prato salvo.",
+        subtitle = "Ajuste porções ou adicione extras sem alterar o prato salvo.",
         onBackClick = onReturnToListClick
     )
 
-    OutlinedTextField(
+    LabeledFieldBlock(
+        label = "Peso total do prato hoje (opcional)",
         value = totalWeightInput,
         onValueChange = onDailyTotalWeightChange,
-        label = { Text("Peso total do prato hoje (opcional)") },
-        placeholder = { Text("Ex: 450") },
-        leadingIcon = {
-            Icon(imageVector = Icons.Outlined.Scale, contentDescription = null)
-        },
-        suffix = { Text("g") },
-        singleLine = true,
+        placeholder = "Ex: 450",
+        suffixText = "g",
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = Modifier.fillMaxWidth()
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Outlined.Scale,
+                contentDescription = null,
+                modifier = Modifier.size(19.dp)
+            )
+        }
     )
 
-    PlateCalculationSummaryCard(
-        title = "Itens da refeição de hoje",
+    PlateCalculationSummarySection(
+        sectionLabel = "Itens de hoje",
         calculation = calculation,
-        emptyText = "Todos os itens foram removidos. Adicione alimentos abaixo ou restaure o prato original.",
+        emptyText = "Todos os itens foram removidos. Adicione alimentos abaixo ou restaure o modelo.",
         onAdjustItemQuantity = onAdjustItemQuantity,
         onRemoveItemClick = onRemoveItemClick
     )
 
-    ItemDraftBuilderCard(
+    ItemDraftBuilderPanel(
+        eyebrow = "Ajuste rápido",
         title = "Adicionar item extra para hoje",
         draft = itemDraft,
         onFoodSourceTabSelected = onFoodSourceTabSelected,
@@ -679,15 +706,15 @@ private fun DailyMealSessionView(
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        OutlinedButton(
+        TactileSecondaryButton(
             onClick = onResetDailyClick,
             modifier = Modifier.weight(1f)
         ) {
             Text("Restaurar modelo")
         }
-        OutlinedButton(
+        TactileSecondaryButton(
             onClick = onOverwriteTemplateClick,
             modifier = Modifier.weight(1f)
         ) {
@@ -695,7 +722,7 @@ private fun DailyMealSessionView(
         }
     }
 
-    Button(
+    TactilePrimaryButton(
         onClick = onFinishDailyClick,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -710,168 +737,114 @@ private fun DailyMealSessionView(
 }
 
 @Composable
-private fun SubScreenHeader(
-    title: String,
-    subtitle: String,
-    onBackClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        IconButton(onClick = onBackClick) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = "Voltar para lista de pratos"
-            )
-        }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun PlateCalculationSummaryCard(
-    title: String,
+private fun PlateCalculationSummarySection(
+    sectionLabel: String,
     calculation: PlateCalculationResult,
     emptyText: String,
     onAdjustItemQuantity: (String, Double) -> Unit,
     onRemoveItemClick: (String) -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        CarboPanel {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
-                Column {
-                    Text(
-                        text = "Carboidratos estimados",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = "${formatDecimal(calculation.totalCarbsGrams)} g",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
+                AnimatedCarbMetric(
+                    grams = calculation.totalCarbsGrams,
+                    label = "Carboidratos estimados",
+                    unitSuffix = "g carb"
+                )
 
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer
-                ) {
-                    Text(
-                        text = "Total: ${formatDecimal(calculation.totalGrams)} g",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
-                }
+                MonoStatusBadge(
+                    text = "TOTAL ${formatDecimal(calculation.totalGrams)} g"
+                )
             }
 
             if (calculation.missingTotalWeightForAutoItems) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.errorContainer
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.3f))
                 ) {
                     Text(
-                        text = "Informe um peso total do prato maior que ${formatDecimal(calculation.explicitGramsTotal)} g para distribuir os itens sem peso individual.",
+                        text = "Informe um peso total maior que ${formatDecimal(calculation.explicitGramsTotal)} g para distribuir os itens sem peso individual.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(10.dp)
+                        modifier = Modifier.padding(12.dp)
                     )
                 }
             }
+        }
 
-            if (calculation.resolvedItems.isEmpty()) {
-                Text(
-                    text = emptyText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                HorizontalDivider()
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
+        HairlineSectionHeader(
+            label = sectionLabel,
+            trailing = {
+                MonoStatusBadge(text = "${calculation.resolvedItems.size} itens")
+            }
+        )
 
-                calculation.resolvedItems.forEach { resolved ->
+        if (calculation.resolvedItems.isEmpty()) {
+            Text(
+                text = emptyText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                calculation.resolvedItems.forEachIndexed { index, resolved ->
                     val item = resolved.item
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
                             Text(
                                 text = item.name,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "${describeItemPortion(resolved)} • ${formatDecimal(item.carbsPer100g)}g/100g",
+                                text = "${describeItemPortion(resolved)} · ${formatDecimal(item.carbsPer100g)}g/100g",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
                         if (item.measureMode != PlateItemMeasureMode.AUTO_FROM_PLATE_WEIGHT) {
-                            IconButton(
-                                onClick = { onAdjustItemQuantity(item.id, -1.0) },
-                                modifier = Modifier.size(32.dp)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Remove,
+                                MicroStepperButton(
+                                    icon = Icons.Outlined.Remove,
                                     contentDescription = "Diminuir quantidade",
-                                    modifier = Modifier.size(16.dp)
+                                    onClick = { onAdjustItemQuantity(item.id, -1.0) }
                                 )
-                            }
-                            IconButton(
-                                onClick = { onAdjustItemQuantity(item.id, 1.0) },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Add,
+                                MicroStepperButton(
+                                    icon = Icons.Outlined.Add,
                                     contentDescription = "Aumentar quantidade",
-                                    modifier = Modifier.size(16.dp)
+                                    onClick = { onAdjustItemQuantity(item.id, 1.0) }
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+
                         Text(
                             text = "${formatDecimal(resolved.carbsGrams)} g",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
+                            style = CarboMonoStyles.metricMedium,
+                            color = MaterialTheme.colorScheme.primary
                         )
+
                         IconButton(
                             onClick = { onRemoveItemClick(item.id) },
                             modifier = Modifier.size(34.dp)
@@ -879,9 +852,17 @@ private fun PlateCalculationSummaryCard(
                             Icon(
                                 imageVector = Icons.Outlined.DeleteOutline,
                                 contentDescription = "Remover item",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
+                    }
+
+                    if (index < calculation.resolvedItems.lastIndex) {
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = CarboTheme.colors.hairlineBorder.copy(alpha = 0.65f)
+                        )
                     }
                 }
             }
@@ -889,9 +870,40 @@ private fun PlateCalculationSummaryCard(
     }
 }
 
+@Composable
+private fun MicroStepperButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val carboColors = CarboTheme.colors
+
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        shape = CircleShape,
+        color = carboColors.panelSurface,
+        border = BorderStroke(1.dp, carboColors.hairlineBorder),
+        modifier = Modifier
+            .size(32.dp)
+            .tactilePress(interactionSource)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(15.dp)
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ItemDraftBuilderCard(
+private fun ItemDraftBuilderPanel(
+    eyebrow: String,
     title: String,
     draft: ItemDraftState,
     onFoodSourceTabSelected: (FoodSourceTab) -> Unit,
@@ -906,234 +918,230 @@ private fun ItemDraftBuilderCard(
     onDraftGramsPerUnitChange: (String) -> Unit,
     onAddDraftItemClick: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+    CarboPanel {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = eyebrow.uppercase(Locale.getDefault()),
+                style = CarboMonoStyles.eyebrow,
+                color = MaterialTheme.colorScheme.primary
+            )
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface
             )
+        }
 
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                FoodSourceTab.entries.forEachIndexed { index, tab ->
-                    SegmentedButton(
-                        selected = draft.sourceTab == tab,
-                        onClick = { onFoodSourceTabSelected(tab) },
-                        shape = SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            count = FoodSourceTab.entries.size
-                        ),
-                        label = { Text(tab.label) }
-                    )
-                }
-            }
+        CarboSegmentedControl(
+            options = FoodSourceTab.entries,
+            selectedOption = draft.sourceTab,
+            optionLabel = { it.label },
+            onOptionSelected = onFoodSourceTabSelected
+        )
 
-            when (draft.sourceTab) {
-                FoodSourceTab.TACO -> {
-                    OutlinedTextField(
-                        value = draft.searchQuery,
-                        onValueChange = onSearchQueryChange,
-                        label = { Text("Buscar alimento TACO (ex: bife, arroz, feijão)") },
-                        leadingIcon = {
-                            Icon(imageVector = Icons.Outlined.Search, contentDescription = null)
-                        },
-                        trailingIcon = {
-                            if (draft.searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { onSearchQueryChange("") }) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Clear,
-                                        contentDescription = "Limpar busca"
-                                    )
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    if (draft.filteredFoods.isEmpty()) {
-                        Text(
-                            text = "Nenhum alimento encontrado na base TACO. Use \"Outro alimento\" se preferir cadastrar manualmente.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+        when (draft.sourceTab) {
+            FoodSourceTab.TACO -> {
+                LabeledFieldBlock(
+                    label = "Buscar na tabela TACO",
+                    value = draft.searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    placeholder = "Ex: bife, arroz, feijão",
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = null,
+                            modifier = Modifier.size(19.dp)
                         )
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            draft.filteredFoods.take(4).forEach { food ->
-                                val isSelected = draft.selectedFood?.id == food.id
-                                Surface(
-                                    onClick = { onFoodSelected(food) },
-                                    shape = RoundedCornerShape(10.dp),
+                    },
+                    trailingIcon = {
+                        if (draft.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { onSearchQueryChange("") }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Clear,
+                                    contentDescription = "Limpar busca",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                )
+
+                if (draft.filteredFoods.isEmpty()) {
+                    Text(
+                        text = "Nenhum alimento encontrado na base TACO. Alterne para \"Outro alimento\" para cadastrar manualmente.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        draft.filteredFoods.take(4).forEach { food ->
+                            val isSelected = draft.selectedFood?.id == food.id
+                            val interactionSource = remember { MutableInteractionSource() }
+                            Surface(
+                                onClick = { onFoodSelected(food) },
+                                interactionSource = interactionSource,
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    CarboTheme.colors.recessedSurface
+                                },
+                                border = BorderStroke(
+                                    width = 1.dp,
                                     color = if (isSelected) {
-                                        MaterialTheme.colorScheme.primaryContainer
+                                        MaterialTheme.colorScheme.primary
                                     } else {
-                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-                                    },
-                                    border = if (isSelected) {
-                                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-                                    } else {
-                                        null
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
+                                        CarboTheme.colors.hairlineBorder
+                                    }
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .tactilePress(interactionSource)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = food.name,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                            Text(
-                                                text = "1 ${food.unitName} ≈ ${formatDecimal(food.unitGrams)}g",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "${formatDecimal(food.carbsPer100g)}g / 100g",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.primary
+                                            text = food.name,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "1 ${food.unitName} ≈ ${formatDecimal(food.unitGrams)} g",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "${formatDecimal(food.carbsPer100g)}g/100g",
+                                        style = CarboMonoStyles.metricSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
                                 }
                             }
                         }
                     }
                 }
-
-                FoodSourceTab.CUSTOM -> {
-                    OutlinedTextField(
-                        value = draft.customNameInput,
-                        onValueChange = onCustomNameChange,
-                        label = { Text("Nome do alimento") },
-                        placeholder = { Text("Ex: Panqueca de frango") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = draft.customCarbsPer100gInput,
-                        onValueChange = onCustomCarbsPer100gChange,
-                        label = { Text("Carboidratos a cada 100 g") },
-                        placeholder = { Text("Ex: 22") },
-                        suffix = { Text("g/100g") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
             }
 
+            FoodSourceTab.CUSTOM -> {
+                LabeledFieldBlock(
+                    label = "Nome do alimento",
+                    value = draft.customNameInput,
+                    onValueChange = onCustomNameChange,
+                    placeholder = "Ex: Panqueca de frango"
+                )
+                LabeledFieldBlock(
+                    label = "Carboidratos por 100 g",
+                    value = draft.customCarbsPer100gInput,
+                    onValueChange = onCustomCarbsPer100gChange,
+                    placeholder = "Ex: 22",
+                    suffixText = "g/100g",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = "Como informar a quantidade",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold
+                text = "FORMA DE MEDIÇÃO",
+                style = CarboMonoStyles.eyebrow,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 PlateItemMeasureMode.entries.forEach { mode ->
-                    FilterChip(
+                    CarboPillChip(
+                        label = mode.label,
                         selected = draft.measureMode == mode,
-                        onClick = { onMeasureModeSelected(mode) },
-                        label = { Text(mode.label) }
+                        onClick = { onMeasureModeSelected(mode) }
                     )
                 }
             }
+        }
 
-            when (draft.measureMode) {
-                PlateItemMeasureMode.GRAMS -> {
-                    OutlinedTextField(
-                        value = draft.gramsInput,
-                        onValueChange = onDraftGramsChange,
-                        label = { Text("Peso do item") },
-                        placeholder = { Text("Ex: 150") },
-                        suffix = { Text("g") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                PlateItemMeasureMode.UNITS -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = draft.unitCountInput,
-                            onValueChange = onDraftUnitCountChange,
-                            label = { Text("Qtd") },
-                            placeholder = { Text("Ex: 2") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.weight(0.9f)
-                        )
-                        OutlinedTextField(
-                            value = draft.unitNameInput,
-                            onValueChange = onDraftUnitNameChange,
-                            label = { Text("Unidade") },
-                            placeholder = { Text("bife médio") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1.4f)
-                        )
-                        OutlinedTextField(
-                            value = draft.gramsPerUnitInput,
-                            onValueChange = onDraftGramsPerUnitChange,
-                            label = { Text("g/unid.") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    val count = draft.unitCountInput.replace(',', '.').toDoubleOrNull() ?: 0.0
-                    val perUnit = draft.gramsPerUnitInput.replace(',', '.').toDoubleOrNull() ?: 0.0
-                    if (count > 0.0 && perUnit > 0.0) {
-                        Text(
-                            text = "Equivale a ${formatDecimal(count * perUnit)} g (${formatDecimal(count)} × ${draft.unitNameInput.ifBlank { "unidade" }})",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                PlateItemMeasureMode.AUTO_FROM_PLATE_WEIGHT -> {
-                    Text(
-                        text = "Sem peso individual: este item receberá sua parte do \"Peso total do prato\" informado acima.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Button(
-                onClick = onAddDraftItemClick,
-                enabled = draft.canAddItem,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+        when (draft.measureMode) {
+            PlateItemMeasureMode.GRAMS -> {
+                LabeledFieldBlock(
+                    label = "Peso do item",
+                    value = draft.gramsInput,
+                    onValueChange = onDraftGramsChange,
+                    placeholder = "Ex: 150",
+                    suffixText = "g",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Adicionar item")
             }
+
+            PlateItemMeasureMode.UNITS -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LabeledFieldBlock(
+                        label = "Qtd",
+                        value = draft.unitCountInput,
+                        onValueChange = onDraftUnitCountChange,
+                        placeholder = "2",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(0.85f)
+                    )
+                    LabeledFieldBlock(
+                        label = "Unidade",
+                        value = draft.unitNameInput,
+                        onValueChange = onDraftUnitNameChange,
+                        placeholder = "bife médio",
+                        modifier = Modifier.weight(1.35f)
+                    )
+                    LabeledFieldBlock(
+                        label = "g/unid.",
+                        value = draft.gramsPerUnitInput,
+                        onValueChange = onDraftGramsPerUnitChange,
+                        placeholder = "100",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(0.95f)
+                    )
+                }
+
+                val count = draft.unitCountInput.replace(',', '.').toDoubleOrNull() ?: 0.0
+                val perUnit = draft.gramsPerUnitInput.replace(',', '.').toDoubleOrNull() ?: 0.0
+                if (count > 0.0 && perUnit > 0.0) {
+                    MonoStatusBadge(
+                        text = "EQUIVALE A ${formatDecimal(count * perUnit)} g (${formatDecimal(count)} × ${draft.unitNameInput.ifBlank { "unid." }})"
+                    )
+                }
+            }
+
+            PlateItemMeasureMode.AUTO_FROM_PLATE_WEIGHT -> {
+                Text(
+                    text = "Sem peso individual: este item receberá sua fração a partir do peso total do prato informado acima.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        TactilePrimaryButton(
+            onClick = onAddDraftItemClick,
+            enabled = draft.canAddItem,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Add,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Adicionar item")
         }
     }
 }
@@ -1144,27 +1152,33 @@ private fun FeedbackBanner(
     onDismiss: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = onDismiss) {
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(34.dp)
+            ) {
                 Icon(
                     imageVector = Icons.Outlined.Close,
                     contentDescription = "Fechar aviso",
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -1193,7 +1207,7 @@ private fun describeItemPortion(resolved: ResolvedPlateItem): String {
 private fun formatDecimal(value: Double): String =
     String.format(Locale.getDefault(), "%.1f", value)
 
-@Preview(name = "Lista de Pratos Salvos", showBackground = true)
+@Preview(name = "Lista de Pratos Salvos — Light", showBackground = true)
 @Composable
 private fun PlatesListPreview() {
     val samplePlate = SavedPlate(
@@ -1240,97 +1254,6 @@ private fun PlatesListPreview() {
                     plateName = "Almoço padrão",
                     targetTotalWeightGrams = 430.0,
                     items = samplePlate.items
-                )
-            ),
-            onOpenSettingsClick = {},
-            onDismissFeedback = {},
-            onStartCreatePlate = {},
-            onStartEditPlate = {},
-            onRepeatPlateClick = {},
-            onDeletePlateClick = {},
-            onOpenActiveDailyClick = {},
-            onReturnToListClick = {},
-            onEditorNameChange = {},
-            onEditorTotalWeightChange = {},
-            onSaveEditorPlateClick = {},
-            onDailyTotalWeightChange = {},
-            onResetDailyClick = {},
-            onOverwriteTemplateClick = {},
-            onFinishDailyClick = {},
-            onFoodSourceTabSelected = {},
-            onSearchQueryChange = {},
-            onFoodSelected = {},
-            onCustomNameChange = {},
-            onCustomCarbsPer100gChange = {},
-            onMeasureModeSelected = {},
-            onDraftGramsChange = {},
-            onDraftUnitCountChange = {},
-            onDraftUnitNameChange = {},
-            onDraftGramsPerUnitChange = {},
-            onAddDraftItemClick = {},
-            onAdjustItemQuantity = { _, _ -> },
-            onRemoveItemClick = {}
-        )
-    }
-}
-
-@Preview(name = "Refeição de Hoje (Repetir e Ajustar)", showBackground = true)
-@Composable
-private fun DailyMealSessionPreview() {
-    val arroz = BrazilianFoodItem(
-        id = "arroz_branco_cozido",
-        name = "Arroz branco cozido",
-        category = "Cereais",
-        carbsPer100g = 28.1,
-        source = "TACO",
-        unitName = "colher de sopa",
-        unitGrams = 25.0
-    )
-    val bife = BrazilianFoodItem(
-        id = "carne_bovina_grelhada",
-        name = "Carne bovina grelhada",
-        category = "Carnes",
-        carbsPer100g = 0.0,
-        source = "TACO",
-        unitName = "bife médio",
-        unitGrams = 100.0
-    )
-    val session = DailyMealSession(
-        sourcePlateId = "1",
-        plateName = "Almoço padrão",
-        targetTotalWeightGrams = 450.0,
-        items = listOf(
-            PlateFoodItem(
-                id = "a",
-                name = "Carne bovina grelhada",
-                carbsPer100g = 0.0,
-                measureMode = PlateItemMeasureMode.UNITS,
-                unitCount = 2.0,
-                unitName = "bifes médios",
-                gramsPerUnit = 100.0
-            ),
-            PlateFoodItem(
-                id = "b",
-                name = "Arroz branco cozido",
-                carbsPer100g = 28.1,
-                measureMode = PlateItemMeasureMode.AUTO_FROM_PLATE_WEIGHT
-            )
-        )
-    )
-
-    CarboViewerTheme {
-        PlatesScreenContent(
-            uiState = PlatesUiState(
-                screenMode = PlatesScreenMode.DAILY_SESSION,
-                dailySession = session,
-                dailySessionTotalWeightInput = "450",
-                itemDraft = ItemDraftState(
-                    filteredFoods = listOf(arroz, bife),
-                    selectedFood = bife,
-                    measureMode = PlateItemMeasureMode.UNITS,
-                    unitCountInput = "2",
-                    unitNameInput = "bife médio",
-                    gramsPerUnitInput = "100"
                 )
             ),
             onOpenSettingsClick = {},

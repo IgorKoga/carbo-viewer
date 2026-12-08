@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bgGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#064E3B" />
+      <stop offset="100%" stop-color="#022C22" />
+    </linearGradient>
+  </defs>
+
+  <!-- Fundo Esmeralda Floresta com cantos arredondados -->
+  <rect x="0" y="0" width="512" height="512" rx="119.5" ry="119.5" fill="url(#bgGradient)" />
+
+  <!-- Letra "C" formando o prato -->
+  <path
+    d="M 349.20 328.81 A 118.27 118.27 0 1 1 349.20 183.19"
+    fill="none"
+    stroke="#ECFDF5"
+    stroke-width="43"
+    stroke-linecap="round" />
+
+  <!-- Folha / Grão central -->
+  <path
+    d="M 248.83 309.76 Q 198.66 256.00 263.17 195.07 Q 316.93 248.83 248.83 309.76 Z"
+    fill="#34D399" />
+
+  <!-- Centelha dourada de IA -->
+  <path
+    d="M 359.5 220.0 Q 362.5 253.0 395.5 256.0 Q 362.5 259.0 359.5 292.0 Q 356.5 259.0 323.5 256.0 Q 356.5 253.0 359.5 220.0 Z"
+    fill="#FBBF24" />
+</svg>

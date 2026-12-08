@@ -1,28 +1,27 @@
 package com.IgorKoga.carboviewer.data.repository
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import com.IgorKoga.carboviewer.data.local.AiSettingsStorage
 import com.IgorKoga.carboviewer.data.model.AiSettings
 import com.IgorKoga.carboviewer.data.model.CarboAnalysisResponse
-import com.IgorKoga.carboviewer.data.network.CarboApiClient
-import com.IgorKoga.carboviewer.data.network.CarboApiService
+import com.IgorKoga.carboviewer.data.network.DirectAiAnalyzer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
-import okhttp3.MultipartBody
-import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.ByteArrayOutputStream
 
 /**
  * Camada Repository (Repositório).
  *
- * O papel do Repository é esconder os detalhes técnicos de "de onde vêm os dados"
- * (armazenamento local da chave de API, leitura de arquivo no Android, conversão em multipart,
- * chamada HTTP ao Rust). Assim, o ViewModel só chama funções de alto nível.
+ * Centraliza a persistência local das credenciais de IA, o preparo/otimização
+ * da foto do prato no dispositivo e a chamada direta às APIs multimodais via [DirectAiAnalyzer],
+ * permitindo que o aplicativo funcione de forma autônoma no celular (sem PC).
  */
 class CarboRepository(
     private val context: Context,
-    private val apiService: CarboApiService = CarboApiClient.apiService,
+    private val directAiAnalyzer: DirectAiAnalyzer = DirectAiAnalyzer(),
     private val settingsStorage: AiSettingsStorage = AiSettingsStorage(context)
 ) {
 
@@ -41,12 +40,8 @@ class CarboRepository(
     }
 
     /**
-     * Lê a imagem selecionada a partir da [imageUri] e envia para o backend Rust
-     * junto com o peso aproximado opcional em gramas ([mealWeightGrams]) e as
-     * credenciais configuradas em [aiSettings].
-     *
-     * `withContext(Dispatchers.IO)` garante que a leitura do arquivo e a chamada de rede
-     * rodem em uma thread de entrada/saída (IO), nunca travando a thread principal (UI).
+     * Lê e otimiza a imagem selecionada a partir da [imageUri] e envia diretamente
+     * para o provedor de IA configurado em [aiSettings] (junto com o peso aproximado opcional).
      */
     suspend fun analyzePlate(
         imageUri: Uri,
@@ -54,45 +49,67 @@ class CarboRepository(
         mealWeightGrams: Double? = null
     ): Result<CarboAnalysisResponse> = withContext(Dispatchers.IO) {
         runCatching {
-            val contentResolver = context.contentResolver
-            val mimeType = contentResolver.getType(imageUri) ?: "image/jpeg"
-
-            val imageBytes = contentResolver.openInputStream(imageUri)?.use { inputStream ->
-                inputStream.readBytes()
-            } ?: error("Não foi possível ler a imagem selecionada.")
-
-            require(imageBytes.isNotEmpty()) {
-                "A imagem selecionada está vazia."
-            }
-
-            val requestBody = imageBytes.toRequestBody(mimeType.toMediaTypeOrNull())
-            val multipartImage = MultipartBody.Part.createFormData(
-                name = "image",
-                filename = "plate.jpg",
-                body = requestBody
-            )
-
-            val weightBody = mealWeightGrams
-                ?.takeIf { it > 0.0 }
-                ?.toString()
-                ?.toRequestBody("text/plain".toMediaTypeOrNull())
-
-            apiService.analyzePlate(
-                image = multipartImage,
-                mealWeightGrams = weightBody,
-                provider = aiSettings.provider.id,
-                model = aiSettings.model.trim().ifEmpty { null },
-                apiKey = aiSettings.apiKey.trim().ifEmpty { null }
+            val (preparedBytes, mimeType) = loadAndOptimizeImage(imageUri)
+            directAiAnalyzer.analyzePlate(
+                imageBytes = preparedBytes,
+                mimeType = mimeType,
+                aiSettings = aiSettings,
+                mealWeightGrams = mealWeightGrams
             )
         }
     }
 
     /**
-     * Verifica se o backend Rust está respondendo em `GET /health`.
+     * Valida diretamente no celular se a chave e a conexão com o provedor de IA estão operacionais.
      */
-    suspend fun checkBackendHealth(): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun testAiConnection(aiSettings: AiSettings): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
-            apiService.checkHealth().status
+            directAiAnalyzer.testConnection(aiSettings)
         }
+    }
+
+    /**
+     * Redimensiona fotos muito grandes (lado máximo de 1280px) e comprime em JPEG
+     * para reduzir latência, uso de dados móveis e evitar rejeição por tamanho de payload.
+     */
+    private fun loadAndOptimizeImage(imageUri: Uri): Pair<ByteArray, String> {
+        val contentResolver = context.contentResolver
+        val rawBytes = contentResolver.openInputStream(imageUri)?.use { it.readBytes() }
+            ?: error("Não foi possível ler a imagem selecionada.")
+
+        require(rawBytes.isNotEmpty()) {
+            "A imagem selecionada está vazia."
+        }
+
+        val originalBitmap = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size)
+            ?: return rawBytes to (contentResolver.getType(imageUri) ?: "image/jpeg")
+
+        val maxSide = MAX_IMAGE_DIMENSION_PX
+        val width = originalBitmap.width
+        val height = originalBitmap.height
+
+        val scaledBitmap = if (width > maxSide || height > maxSide) {
+            val ratio = maxSide.toFloat() / maxOf(width, height).toFloat()
+            val targetW = (width * ratio).toInt().coerceAtLeast(1)
+            val targetH = (height * ratio).toInt().coerceAtLeast(1)
+            Bitmap.createScaledBitmap(originalBitmap, targetW, targetH, true).also {
+                if (it !== originalBitmap) originalBitmap.recycle()
+            }
+        } else {
+            originalBitmap
+        }
+
+        val compressed = ByteArrayOutputStream().use { output ->
+            scaledBitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
+            scaledBitmap.recycle()
+            output.toByteArray()
+        }
+
+        return compressed to "image/jpeg"
+    }
+
+    private companion object {
+        const val MAX_IMAGE_DIMENSION_PX = 1280
+        const val JPEG_QUALITY = 82
     }
 }

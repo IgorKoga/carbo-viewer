@@ -1,11 +1,7 @@
 package com.IgorKoga.carboviewer.data.model
 
 /**
- * Provedores de IA suportados na interface do aplicativo.
- *
- * O [id] é enviado ao backend Rust no cabeçalho HTTP `X-AI-Provider` para que o
- * servidor saiba para qual API (Gemini, OpenAI, Anthropic, etc.) deve formatar
- * a imagem e o prompt.
+ * Provedores de IA suportados diretamente pelo aplicativo Android (sem necessidade de PC).
  */
 enum class AiProvider(
     val id: String,
@@ -46,12 +42,13 @@ enum class AiProvider(
 }
 
 /**
- * Configurações de IA escolhidas pelo usuário dentro do aplicativo.
+ * Configurações de IA escolhidas pelo usuário e armazenadas apenas no aparelho.
  */
 data class AiSettings(
     val provider: AiProvider = AiProvider.GEMINI,
     val model: String = AiProvider.GEMINI.defaultModel,
-    val apiKey: String = ""
+    val apiKey: String = "",
+    val customBaseUrl: String = ""
 ) {
     /** Indica se o usuário já informou uma chave de API não vazia. */
     val hasApiKey: Boolean

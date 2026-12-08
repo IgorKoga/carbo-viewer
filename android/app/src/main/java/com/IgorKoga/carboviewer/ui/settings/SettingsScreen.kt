@@ -1,45 +1,41 @@
 package com.IgorKoga.carboviewer.ui.settings
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Clear
-import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -48,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -57,17 +54,27 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.IgorKoga.carboviewer.data.model.AiProvider
 import com.IgorKoga.carboviewer.data.model.AiSettings
+import com.IgorKoga.carboviewer.data.model.ThemeMode
+import com.IgorKoga.carboviewer.ui.components.CarboPanel
+import com.IgorKoga.carboviewer.ui.components.CarboPillChip
+import com.IgorKoga.carboviewer.ui.components.CarboSegmentedControl
+import com.IgorKoga.carboviewer.ui.components.HairlineSectionHeader
+import com.IgorKoga.carboviewer.ui.components.LabeledFieldBlock
+import com.IgorKoga.carboviewer.ui.components.ShimmerBox
+import com.IgorKoga.carboviewer.ui.components.SubFlowHeader
+import com.IgorKoga.carboviewer.ui.components.TactilePrimaryButton
+import com.IgorKoga.carboviewer.ui.components.TactileSecondaryButton
+import com.IgorKoga.carboviewer.ui.theme.CarboMonoStyles
+import com.IgorKoga.carboviewer.ui.theme.CarboTheme
 import com.IgorKoga.carboviewer.ui.theme.CarboViewerTheme
 
 /**
- * Tela dedicada de Configurações (conectada ao [SettingsViewModel]).
- *
- * Fica separada da tela principal para manter o uso diário limpo e focado
- * na foto do prato, concentrando aqui a escolha do provedor de IA, chave de API
- * e diagnóstico do backend Rust.
+ * Tela dedicada de Configurações (BYOK — Bring Your Own Key e diagnóstico do backend Rust).
  */
 @Composable
 fun SettingsScreen(
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onThemeModeSelected: (ThemeMode) -> Unit = {},
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = viewModel()
@@ -76,244 +83,365 @@ fun SettingsScreen(
 
     SettingsScreenContent(
         uiState = uiState,
+        themeMode = themeMode,
+        onThemeModeSelected = onThemeModeSelected,
         onBackClick = onBackClick,
         onProviderSelected = viewModel::onProviderSelected,
         onModelChange = viewModel::onModelChange,
         onApiKeyChange = viewModel::onApiKeyChange,
+        onCustomBaseUrlChange = viewModel::onCustomBaseUrlChange,
         onSaveClick = viewModel::saveSettings,
         onClearApiKeyClick = viewModel::clearApiKey,
-        onTestBackendClick = viewModel::checkBackendHealth,
+        onTestConnectionClick = viewModel::testAiConnection,
         modifier = modifier
     )
 }
 
-/**
- * Versão stateless de [SettingsScreen] para facilitar `@Preview`.
- */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreenContent(
     uiState: SettingsUiState,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onThemeModeSelected: (ThemeMode) -> Unit = {},
     onBackClick: () -> Unit,
     onProviderSelected: (AiProvider) -> Unit,
     onModelChange: (String) -> Unit,
     onApiKeyChange: (String) -> Unit,
+    onCustomBaseUrlChange: (String) -> Unit = {},
     onSaveClick: () -> Unit,
     onClearApiKeyClick: () -> Unit,
-    onTestBackendClick: () -> Unit,
+    onTestConnectionClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = { Text("Configurações") },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Voltar"
-                        )
-                    }
-                }
-            )
-        }
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp)
         ) {
-            AiSettingsSectionCard(
+            SubFlowHeader(
+                eyebrow = "Preferências · BYOK",
+                title = "Configurações",
+                subtitle = "Escolha o tema, configure seu provedor de IA e teste a conexão direto do celular.",
+                onBackClick = onBackClick
+            )
+
+            ThemeSettingsSection(
+                themeMode = themeMode,
+                onThemeModeSelected = onThemeModeSelected
+            )
+
+            AiSettingsSection(
                 uiState = uiState,
                 onProviderSelected = onProviderSelected,
                 onModelChange = onModelChange,
                 onApiKeyChange = onApiKeyChange,
+                onCustomBaseUrlChange = onCustomBaseUrlChange,
                 onSaveClick = onSaveClick,
                 onClearApiKeyClick = onClearApiKeyClick
             )
 
-            BackendInfoSectionCard(
-                isTesting = uiState.isTestingBackend,
-                healthMessage = uiState.backendHealthMessage,
-                onTestClick = onTestBackendClick
+            DirectConnectionDiagnosticsSection(
+                provider = uiState.selectedProvider,
+                isTesting = uiState.isTestingConnection,
+                statusMessage = uiState.connectionStatusMessage,
+                onTestClick = onTestConnectionClick
             )
+
+            Spacer(modifier = Modifier.height(12.dp))
         }
+    }
+}
+
+@Composable
+private fun ThemeSettingsSection(
+    themeMode: ThemeMode,
+    onThemeModeSelected: (ThemeMode) -> Unit
+) {
+    CarboPanel {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(38.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Outlined.DarkMode,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            }
+            Column {
+                Text(
+                    text = "APARÊNCIA",
+                    style = CarboMonoStyles.eyebrow,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Tema do aplicativo",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+
+        CarboSegmentedControl(
+            options = ThemeMode.entries,
+            selectedOption = themeMode,
+            optionLabel = { it.label },
+            onOptionSelected = onThemeModeSelected
+        )
+
+        Text(
+            text = when (themeMode) {
+                ThemeMode.SYSTEM -> "Acompanha automaticamente as configurações de tema do Android."
+                ThemeMode.LIGHT -> "Modo claro Mineral Zinc ativo permanentemente."
+                ThemeMode.DARK -> "Modo escuro Grafite Fosco ativo permanentemente."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AiSettingsSectionCard(
+private fun AiSettingsSection(
     uiState: SettingsUiState,
     onProviderSelected: (AiProvider) -> Unit,
     onModelChange: (String) -> Unit,
     onApiKeyChange: (String) -> Unit,
+    onCustomBaseUrlChange: (String) -> Unit,
     onSaveClick: () -> Unit,
     onClearApiKeyClick: () -> Unit
 ) {
     var showApiKey by remember { mutableStateOf(false) }
+    val carboColors = CarboTheme.colors
+    val hasKey = uiState.savedSettings.hasApiKey
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+    CarboPanel {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(38.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Outlined.Key,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            }
+            Column {
+                Text(
+                    text = "PROVEDOR MULTIMODAL",
+                    style = CarboMonoStyles.eyebrow,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Inteligência Artificial e Chave",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+
+        // Indicador de status da credencial ativa
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = carboColors.recessedSurface,
+            border = BorderStroke(1.dp, carboColors.hairlineBorder),
+            modifier = Modifier.fillMaxWidth()
         ) {
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Key,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (hasKey) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outline
+                            }
+                        )
                 )
-                Text(
-                    text = "Inteligência Artificial e Chave de API",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = if (hasKey) {
+                            "CHAVE ATIVA · ${uiState.savedSettings.provider.displayName.uppercase()}"
+                        } else {
+                            "NENHUMA CHAVE SALVA"
+                        },
+                        style = CarboMonoStyles.eyebrow,
+                        color = if (hasKey) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                    Text(
+                        text = if (hasKey) {
+                            uiState.savedSettings.maskedApiKey()
+                        } else {
+                            "Insira sua chave pessoal abaixo para habilitar a análise por foto."
+                        },
+                        style = if (hasKey) CarboMonoStyles.metricSmall else MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
+        }
 
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = if (uiState.savedSettings.hasApiKey) {
-                        "Chave ativa (${uiState.savedSettings.provider.displayName}): ${uiState.savedSettings.maskedApiKey()}"
-                    } else {
-                        "Nenhuma chave de API salva neste dispositivo."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                )
-            }
-
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = "Escolha o provedor",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Medium
+                text = "PROVEDOR",
+                style = CarboMonoStyles.eyebrow,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 AiProvider.entries.forEach { provider ->
-                    FilterChip(
+                    CarboPillChip(
+                        label = provider.displayName,
                         selected = uiState.selectedProvider == provider,
-                        onClick = { onProviderSelected(provider) },
-                        label = { Text(provider.displayName) }
+                        onClick = { onProviderSelected(provider) }
                     )
                 }
             }
+        }
 
-            OutlinedTextField(
-                value = uiState.modelInput,
-                onValueChange = onModelChange,
-                label = { Text("Modelo (opcional)") },
-                placeholder = {
-                    Text(uiState.selectedProvider.defaultModel.ifBlank { "Ex: nome-do-modelo" })
-                },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+        LabeledFieldBlock(
+            label = "Modelo (opcional)",
+            value = uiState.modelInput,
+            onValueChange = onModelChange,
+            placeholder = uiState.selectedProvider.defaultModel.ifBlank { "Ex: nome-do-modelo" }
+        )
+
+        if (uiState.selectedProvider == AiProvider.CUSTOM) {
+            LabeledFieldBlock(
+                label = "URL do endpoint (compatível com OpenAI)",
+                value = uiState.customBaseUrlInput,
+                onValueChange = onCustomBaseUrlChange,
+                placeholder = "Ex: https://openrouter.ai/api/v1/chat/completions",
+                helperText = "Informe a URL completa do endpoint de chat/completions do provedor."
             )
+        }
 
-            OutlinedTextField(
-                value = uiState.apiKeyInput,
-                onValueChange = onApiKeyChange,
-                label = { Text("Chave de API") },
-                placeholder = { Text(uiState.selectedProvider.apiKeyHint) },
-                singleLine = true,
-                visualTransformation = if (showApiKey) {
-                    VisualTransformation.None
-                } else {
-                    PasswordVisualTransformation()
-                },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                trailingIcon = {
-                    Row {
-                        if (uiState.apiKeyInput.isNotEmpty()) {
-                            IconButton(onClick = { onApiKeyChange("") }) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Clear,
-                                    contentDescription = "Limpar campo"
-                                )
-                            }
-                        }
-                        IconButton(onClick = { showApiKey = !showApiKey }) {
+        LabeledFieldBlock(
+            label = "Chave de API",
+            value = uiState.apiKeyInput,
+            onValueChange = onApiKeyChange,
+            placeholder = uiState.selectedProvider.apiKeyHint,
+            helperText = "Salva apenas neste celular e enviada diretamente via HTTPS para a API do provedor escolhido.",
+            visualTransformation = if (showApiKey) {
+                VisualTransformation.None
+            } else {
+                PasswordVisualTransformation()
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            trailingIcon = {
+                Row {
+                    if (uiState.apiKeyInput.isNotEmpty()) {
+                        IconButton(onClick = { onApiKeyChange("") }) {
                             Icon(
-                                imageVector = if (showApiKey) {
-                                    Icons.Outlined.VisibilityOff
-                                } else {
-                                    Icons.Outlined.Visibility
-                                },
-                                contentDescription = if (showApiKey) {
-                                    "Ocultar chave"
-                                } else {
-                                    "Mostrar chave"
-                                }
+                                imageVector = Icons.Outlined.Clear,
+                                contentDescription = "Limpar campo",
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
-                },
+                    IconButton(onClick = { showApiKey = !showApiKey }) {
+                        Icon(
+                            imageVector = if (showApiKey) {
+                                Icons.Outlined.VisibilityOff
+                            } else {
+                                Icons.Outlined.Visibility
+                            },
+                            contentDescription = if (showApiKey) "Ocultar chave" else "Mostrar chave",
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
+            }
+        )
+
+        uiState.statusMessage?.let { message ->
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
                 modifier = Modifier.fillMaxWidth()
-            )
-
-            Text(
-                text = "A chave fica salva apenas neste aparelho e é enviada ao backend Rust no cabeçalho X-AI-Api-Key quando você analisa um prato.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            uiState.statusMessage?.let { message ->
+            ) {
                 Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.CheckCircle,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(17.dp)
                     )
                     Text(
                         text = message,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                         fontWeight = FontWeight.Medium
                     )
                 }
             }
+        }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TactilePrimaryButton(
+                onClick = onSaveClick,
+                modifier = Modifier.weight(1f)
             ) {
-                Button(
-                    onClick = onSaveClick,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Salvar")
-                }
+                Text("Salvar credenciais")
+            }
 
-                if (uiState.savedSettings.hasApiKey) {
-                    TextButton(onClick = onClearApiKeyClick) {
-                        Text(
-                            text = "Remover chave",
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
+            if (hasKey) {
+                TextButton(
+                    onClick = onClearApiKeyClick,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
+                ) {
+                    Text(
+                        text = "Remover",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             }
         }
@@ -321,72 +449,92 @@ private fun AiSettingsSectionCard(
 }
 
 @Composable
-private fun BackendInfoSectionCard(
+private fun DirectConnectionDiagnosticsSection(
+    provider: AiProvider,
     isTesting: Boolean,
-    healthMessage: String?,
+    statusMessage: String?,
     onTestClick: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+    val carboColors = CarboTheme.colors
+
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        HairlineSectionHeader(
+            label = "Conexão direta no celular",
+            trailing = {
                 Icon(
-                    imageVector = Icons.Outlined.Dns,
+                    imageVector = Icons.Outlined.CloudDone,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "Backend Rust",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
                 )
             }
+        )
 
-            Text(
-                text = "Endpoint padrão configurado no Emulador: http://10.0.2.2:3000/",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            HorizontalDivider()
-
-            OutlinedButton(
-                onClick = onTestClick,
-                enabled = !isTesting,
-                modifier = Modifier.fillMaxWidth()
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = carboColors.recessedSurface,
+            border = BorderStroke(1.dp, carboColors.hairlineBorder),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                if (isTesting) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Testando conexão...")
-                } else {
-                    Text("Testar conexão (GET /health)")
-                }
-            }
-
-            healthMessage?.let { message ->
                 Text(
-                    text = message,
+                    text = "MODO AUTÔNOMO (SEM PC)",
+                    style = CarboMonoStyles.eyebrow,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "As fotos são analisadas diretamente pelo celular na API ${provider.displayName}, sem servidor intermediário.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
+
+        TactileSecondaryButton(
+            onClick = onTestClick,
+            enabled = !isTesting,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                if (isTesting) {
+                    "Validando conexão com ${provider.displayName}..."
+                } else {
+                    "Testar conexão com ${provider.displayName}"
+                }
+            )
+        }
+
+        if (isTesting) {
+            ShimmerBox(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(38.dp),
+                shape = RoundedCornerShape(12.dp)
+            )
+        } else {
+            statusMessage?.let { message ->
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = carboColors.panelSurface,
+                    border = BorderStroke(1.dp, carboColors.hairlineBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
+        }
     }
 }
 
-@Preview(name = "Tela de Configurações", showBackground = true)
+@Preview(name = "Configurações — Light", showBackground = true)
 @Composable
 private fun SettingsScreenPreview() {
     CarboViewerTheme {
@@ -408,7 +556,7 @@ private fun SettingsScreenPreview() {
             onApiKeyChange = {},
             onSaveClick = {},
             onClearApiKeyClick = {},
-            onTestBackendClick = {}
+            onTestConnectionClick = {}
         )
     }
 }

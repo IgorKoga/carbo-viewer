@@ -4,13 +4,13 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * Modelos de dados que representam o JSON retornado pelo backend em Rust.
+ * Modelos de dados que representam o JSON estruturado retornado pelas APIs de IA.
  *
- * A anotação `@Serializable` (da biblioteca kotlinx.serialization) ensina o Kotlin
- * a converter automaticamente o JSON recebido da rede para objetos Kotlin tipados.
+ * A anotação `@Serializable` (da biblioteca kotlinx.serialization) converte
+ * automaticamente o JSON recebido para objetos Kotlin tipados.
  *
- * A anotação `@SerialName` faz a ponte entre o padrão `snake_case` (comum em Rust/JSON)
- * e o padrão `camelCase` (usado em Kotlin).
+ * A anotação `@SerialName` mapeia campos em `snake_case` do JSON
+ * para propriedades em `camelCase` no Kotlin.
  */
 @Serializable
 data class CarboAnalysisResponse(
@@ -47,13 +47,4 @@ data class DetectedFood(
     /** Carboidratos estimados apenas para esse alimento, em gramas. */
     @SerialName("carbs_grams")
     val carbsGrams: Double
-)
-
-/**
- * Resposta simples do endpoint `GET /health` para verificar se o servidor Rust está de pé.
- */
-@Serializable
-data class HealthResponse(
-    @SerialName("status")
-    val status: String
 )

@@ -103,15 +103,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 .onFailure { throwable ->
-                    val friendlyMessage = buildString {
-                        append("Não foi possível concluir a análise no backend Rust. ")
-                        append("Verifique se o servidor está rodando em http://10.0.2.2:3000 ")
-                        if (!aiSettings.hasApiKey) {
-                            append("e se você inseriu sua chave de API na seção de Configurações (ícone de engrenagem).")
-                        } else {
-                            append("e se a chave de API configurada é válida.")
+                    val detail = throwable.localizedMessage ?: "Erro desconhecido"
+                    val friendlyMessage = if (!aiSettings.hasApiKey) {
+                        detail
+                    } else {
+                        buildString {
+                            append("Não foi possível concluir a análise com ${aiSettings.provider.displayName}. ")
+                            append("Verifique sua conexão com a internet e se a chave/modelo nas Configurações estão corretos.")
+                            append("\n\nDetalhes: $detail")
                         }
-                        append("\n\nDetalhes: ${throwable.localizedMessage ?: "Erro desconhecido"}")
                     }
                     _uiState.update {
                         it.copy(analysisState = AnalysisResultState.Error(friendlyMessage))

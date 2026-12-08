@@ -1,6 +1,6 @@
 # CarboViewer
 
-Aplicativo Android para estimar a quantidade de **carboidratos** em um prato de comida a partir de uma foto usando IA multimodal, além de oferecer consulta à base brasileira **TACO/TBCA**, calculadora por gramas e gerenciamento de pratos salvos.
+Aplicativo Android autônomo para estimar a quantidade de **carboidratos** em um prato de comida a partir de uma foto usando IA multimodal (Google Gemini, OpenAI, Anthropic Claude ou endpoint customizado compatível com OpenAI), além de oferecer consulta offline à base brasileira **TACO/TBCA**, calculadora por gramas e gerenciamento de pratos salvos.
 
 ---
 
@@ -10,14 +10,10 @@ Aplicativo Android para estimar a quantidade de **carboidratos** em um prato de 
 carbo_viewer/
 ├── android/                   # Aplicativo Android (Kotlin + Jetpack Compose)
 │   ├── ARCHITECTURE.md        # Documentação detalhada da arquitetura Android
+│   ├── DESIGN_SYSTEM.md       # Guia visual: ícone, paleta, tipografia e componentes
 │   └── app/src/main/assets/
 │       └── taco_foods.json    # Base brasileira TACO/TBCA de carboidratos (por 100g)
-├── backend/                   # API intermediária em Rust (Axum + Reqwest)
-│   ├── .env.example           # Modelo de variáveis de ambiente
-│   ├── Cargo.toml
-│   └── src/
-│       ├── main.rs            # Servidor HTTP e rota POST /analisar
-│       └── prompt.rs          # Prompt de análise nutricional enviado à IA
+├── logo/                      # Ativos e referências da identidade visual
 ├── .gitignore
 ├── LICENSE
 └── README.md
@@ -27,39 +23,12 @@ carbo_viewer/
 
 ## Tecnologias Utilizadas
 
-- **Android (`android/`):** Kotlin, Jetpack Compose, Material 3, arquitetura MVVM (UDF com `StateFlow`), Retrofit + `kotlinx.serialization`, Coil 3 (`minSdk 26`).
-- **Backend (`backend/`):** Rust (edition 2024), Axum, Tokio, Reqwest, Serde / `serde_json`, `dotenvy`.
+- **Android (`android/`):** Kotlin, Jetpack Compose, Material 3, Design System próprio (`Outfit` + `JetBrains Mono`, paleta Mineral Zinc + Esmeralda Botânico), arquitetura MVVM (UDF com `StateFlow`), OkHttp + `kotlinx.serialization`, Coil 3 (`minSdk 26`).
+- **IA Multimodal (BYOK — *Bring Your Own Key*):** O próprio aplicativo envia a foto otimizada diretamente via HTTPS para o provedor escolhido pelo usuário (`Gemini`, `OpenAI`, `Anthropic` ou endpoint compatível), sem depender de servidor intermediário no PC.
 
 ---
 
-## Como Rodar Localmente
-
-### 1. Backend (Rust)
-
-Pré-requisitos: [Rust / Cargo](https://www.rust-lang.org/tools/install) instalado e uma chave da API do Google Gemini.
-
-1. Acesse a pasta `backend/` e crie o arquivo `.env` a partir do modelo:
-   ```powershell
-   cd backend
-   Copy-Item .env.example .env
-   ```
-2. Edite o arquivo `backend/.env` e informe sua chave:
-   ```env
-   GEMINI_API_KEY=sua_chave_aqui
-   ```
-3. Inicie o servidor:
-   ```powershell
-   cargo run
-   ```
-   O servidor iniciará em `http://0.0.0.0:3000` expondo a rota `POST /analisar`.
-
-> **Nota:** Para verificar compilação e testes do backend:
-> ```powershell
-> cargo check
-> cargo test
-> ```
-
-### 2. Aplicativo Android
+## Como Rodar
 
 Pré-requisitos: Android Studio (ou JDK 11+ com Android SDK configurado).
 
@@ -68,15 +37,17 @@ Pré-requisitos: Android Studio (ou JDK 11+ com Android SDK configurado).
    cd android
    .\gradlew.bat :app:assembleDebug
    ```
-2. No emulador Android, o `localhost` do computador host é acessado por `http://10.0.2.2:3000/`.
-3. Mais detalhes sobre os módulos, telas e persistência local estão em [android/ARCHITECTURE.md](android/ARCHITECTURE.md).
+2. Instale no emulador ou celular físico.
+3. No aplicativo, abra **Configurações** (ícone de engrenagem), escolha seu provedor de IA, informe sua **Chave de API** e toque em **Salvar credenciais**.
+4. As abas **Pratos** e **Gramas (TACO)** funcionam 100% offline.
+5. Mais detalhes sobre os módulos, fluxo de dados e persistência local estão em [android/ARCHITECTURE.md](android/ARCHITECTURE.md), e o guia de identidade visual/componentes em [android/DESIGN_SYSTEM.md](android/DESIGN_SYSTEM.md).
 
 ---
 
 ## Segurança e Privacidade
 
-- Nunca versione arquivos `.env` ou chaves de assinatura Android (`.jks`, `.keystore`) — todos já estão protegidos pelo `.gitignore`.
-- No backend, a chave da API é lida exclusivamente via variável de ambiente (`GEMINI_API_KEY`).
+- Sua chave de API fica armazenada **apenas localmente no aparelho** (`SharedPreferences` `MODE_PRIVATE`) e é enviada diretamente via cabeçalho HTTPS para o provedor de IA selecionado.
+- Nunca versione chaves de assinatura Android (`.jks`, `.keystore`) — todas já estão protegidas pelo `.gitignore`.
 
 ---
 

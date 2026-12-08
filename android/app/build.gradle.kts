@@ -52,9 +52,7 @@ dependencies {
     // Exibição de imagens (URI da galeria/câmera) no Jetpack Compose
     implementation(libs.coil.compose)
 
-    // Comunicação HTTP (Retrofit + OkHttp) e JSON (kotlinx.serialization) com o backend Rust
-    implementation(libs.retrofit)
-    implementation(libs.retrofit.converter.kotlinx.serialization)
+    // Comunicação HTTP (OkHttp) e JSON (kotlinx.serialization) direto com as APIs de IA
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
 
