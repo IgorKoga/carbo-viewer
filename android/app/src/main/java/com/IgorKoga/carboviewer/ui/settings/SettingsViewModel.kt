@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.IgorKoga.carboviewer.data.model.AiProvider
 import com.IgorKoga.carboviewer.data.model.AiSettings
+import com.IgorKoga.carboviewer.data.model.InsulinSettings
 import com.IgorKoga.carboviewer.data.repository.CarboRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,8 +16,8 @@ import kotlinx.coroutines.launch
 /**
  * ViewModel responsável pela seção de Configurações ([SettingsScreen]).
  *
- * Gerencia a persistência local das credenciais de IA e o teste direto de conexão
- * do celular para o provedor escolhido (sem precisar de servidor no PC).
+ * Gerencia a persistência local das credenciais de IA, o fator de sensibilidade para
+ * cálculo de insulina rápida e o teste direto de conexão do celular para o provedor escolhido.
  */
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -27,13 +28,142 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     private fun createInitialState(): SettingsUiState {
         val saved = repository.loadAiSettings()
+        val savedInsulin = repository.loadInsulinSettings()
         return SettingsUiState(
             selectedProvider = saved.provider,
             modelInput = saved.model,
             apiKeyInput = saved.apiKey,
             customBaseUrlInput = saved.customBaseUrl,
-            savedSettings = saved
+            savedSettings = saved,
+            insulinEnabled = savedInsulin.enabled,
+            insulinUnitsInput = savedInsulin.insulinUnits
+                ?.let { InsulinSettings.formatCompactDecimal(it) }
+                ?: "1",
+            insulinCarbsInput = savedInsulin.carbsGrams
+                ?.let { InsulinSettings.formatCompactDecimal(it) }
+                ?: "",
+            savedInsulinSettings = savedInsulin
         )
+    }
+
+    /**
+     * Chamado quando o usuário alterna o interruptor do cálculo de insulina rápida.
+     * Ao ativar, exibe primeiro o aviso obrigatório de segurança antes de habilitar o recurso.
+     */
+    fun onInsulinToggleRequested(requestedEnabled: Boolean) {
+        if (requestedEnabled) {
+            _uiState.update {
+                it.copy(
+                    showInsulinWarningDialog = true,
+                    insulinStatusMessage = null,
+                    insulinErrorMessage = null
+                )
+            }
+        } else {
+            val disabledSettings = _uiState.value.savedInsulinSettings.copy(enabled = false)
+            repository.saveInsulinSettings(disabledSettings)
+            _uiState.update {
+                it.copy(
+                    insulinEnabled = false,
+                    savedInsulinSettings = disabledSettings,
+                    showInsulinWarningDialog = false,
+                    insulinErrorMessage = null,
+                    insulinStatusMessage = null
+                )
+            }
+        }
+    }
+
+    /** Fecha o diálogo de aviso mantendo o recurso desativado. */
+    fun onDismissInsulinWarning() {
+        _uiState.update { it.copy(showInsulinWarningDialog = false) }
+    }
+
+    /**
+     * Confirma que o usuário leu o aviso e libera a configuração do fator de sensibilidade.
+     * Caso já exista um fator válido salvo anteriormente, reativa-o imediatamente.
+     */
+    fun onConfirmEnableInsulin() {
+        val current = _uiState.value
+        if (current.savedInsulinSettings.isConfigured) {
+            val reactivated = current.savedInsulinSettings.copy(enabled = true)
+            repository.saveInsulinSettings(reactivated)
+            _uiState.update {
+                it.copy(
+                    insulinEnabled = true,
+                    savedInsulinSettings = reactivated,
+                    showInsulinWarningDialog = false,
+                    insulinErrorMessage = null,
+                    insulinStatusMessage = "Cálculo de insulina rápida ativado."
+                )
+            }
+        } else {
+            _uiState.update {
+                it.copy(
+                    insulinEnabled = true,
+                    showInsulinWarningDialog = false,
+                    insulinErrorMessage = null,
+                    insulinStatusMessage = null
+                )
+            }
+        }
+    }
+
+    /** Atualiza o campo de unidades de insulina (aceita dígitos, vírgula e ponto). */
+    fun onInsulinUnitsChange(input: String) {
+        val sanitized = input.filter { it.isDigit() || it == '.' || it == ',' }
+        _uiState.update {
+            it.copy(
+                insulinUnitsInput = sanitized,
+                insulinStatusMessage = null,
+                insulinErrorMessage = null
+            )
+        }
+    }
+
+    /** Atualiza o campo de gramas de carboidratos (aceita dígitos, vírgula e ponto). */
+    fun onInsulinCarbsChange(input: String) {
+        val sanitized = input.filter { it.isDigit() || it == '.' || it == ',' }
+        _uiState.update {
+            it.copy(
+                insulinCarbsInput = sanitized,
+                insulinStatusMessage = null,
+                insulinErrorMessage = null
+            )
+        }
+    }
+
+    /** Valida e persiste o fator de sensibilidade de insulina rápida no aparelho. */
+    fun saveInsulinSettings() {
+        val current = _uiState.value
+        val parsedUnits = InsulinSettings.parsePositiveDecimal(current.insulinUnitsInput)
+        val parsedCarbs = InsulinSettings.parsePositiveDecimal(current.insulinCarbsInput)
+
+        if (parsedUnits == null || parsedCarbs == null) {
+            _uiState.update {
+                it.copy(
+                    insulinErrorMessage = "Informe valores maiores que zero para unidades e gramas de carboidrato.",
+                    insulinStatusMessage = null
+                )
+            }
+            return
+        }
+
+        val updated = InsulinSettings(
+            enabled = current.insulinEnabled,
+            insulinUnits = parsedUnits,
+            carbsGrams = parsedCarbs
+        )
+        repository.saveInsulinSettings(updated)
+        _uiState.update {
+            it.copy(
+                insulinUnitsInput = InsulinSettings.formatCompactDecimal(parsedUnits),
+                insulinCarbsInput = InsulinSettings.formatCompactDecimal(parsedCarbs),
+                savedInsulinSettings = updated,
+                insulinErrorMessage = null,
+                insulinStatusMessage = "Fator de sensibilidade salvo neste dispositivo."
+            )
+        }
     }
 
     /** Atualiza o provedor selecionado e sugere o modelo padrão quando aplicável. */

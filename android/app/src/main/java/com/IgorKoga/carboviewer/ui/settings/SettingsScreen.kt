@@ -1,5 +1,10 @@
 package com.IgorKoga.carboviewer.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,14 +30,23 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Vaccines
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.IgorKoga.carboviewer.data.model.AiProvider
 import com.IgorKoga.carboviewer.data.model.AiSettings
+import com.IgorKoga.carboviewer.data.model.InsulinSettings
 import com.IgorKoga.carboviewer.data.model.ThemeMode
 import com.IgorKoga.carboviewer.ui.components.CarboPanel
 import com.IgorKoga.carboviewer.ui.components.CarboPillChip
@@ -69,7 +83,7 @@ import com.IgorKoga.carboviewer.ui.theme.CarboTheme
 import com.IgorKoga.carboviewer.ui.theme.CarboViewerTheme
 
 /**
- * Tela dedicada de Configurações (BYOK — Bring Your Own Key e diagnóstico do backend Rust).
+ * Tela dedicada de Configurações (aparência, cálculo de insulina rápida, BYOK e diagnóstico).
  */
 @Composable
 fun SettingsScreen(
@@ -86,6 +100,12 @@ fun SettingsScreen(
         themeMode = themeMode,
         onThemeModeSelected = onThemeModeSelected,
         onBackClick = onBackClick,
+        onInsulinToggleRequested = viewModel::onInsulinToggleRequested,
+        onDismissInsulinWarning = viewModel::onDismissInsulinWarning,
+        onConfirmEnableInsulin = viewModel::onConfirmEnableInsulin,
+        onInsulinUnitsChange = viewModel::onInsulinUnitsChange,
+        onInsulinCarbsChange = viewModel::onInsulinCarbsChange,
+        onSaveInsulinClick = viewModel::saveInsulinSettings,
         onProviderSelected = viewModel::onProviderSelected,
         onModelChange = viewModel::onModelChange,
         onApiKeyChange = viewModel::onApiKeyChange,
@@ -103,6 +123,12 @@ fun SettingsScreenContent(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     onThemeModeSelected: (ThemeMode) -> Unit = {},
     onBackClick: () -> Unit,
+    onInsulinToggleRequested: (Boolean) -> Unit = {},
+    onDismissInsulinWarning: () -> Unit = {},
+    onConfirmEnableInsulin: () -> Unit = {},
+    onInsulinUnitsChange: (String) -> Unit = {},
+    onInsulinCarbsChange: (String) -> Unit = {},
+    onSaveInsulinClick: () -> Unit = {},
     onProviderSelected: (AiProvider) -> Unit,
     onModelChange: (String) -> Unit,
     onApiKeyChange: (String) -> Unit,
@@ -112,6 +138,13 @@ fun SettingsScreenContent(
     onTestConnectionClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (uiState.showInsulinWarningDialog) {
+        InsulinSafetyWarningDialog(
+            onDismiss = onDismissInsulinWarning,
+            onConfirm = onConfirmEnableInsulin
+        )
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background
@@ -127,13 +160,21 @@ fun SettingsScreenContent(
             SubFlowHeader(
                 eyebrow = "Preferências · BYOK",
                 title = "Configurações",
-                subtitle = "Escolha o tema, configure seu provedor de IA e teste a conexão direto do celular.",
+                subtitle = "Escolha o tema, configure o fator de insulina rápida, seu provedor de IA e teste a conexão.",
                 onBackClick = onBackClick
             )
 
             ThemeSettingsSection(
                 themeMode = themeMode,
                 onThemeModeSelected = onThemeModeSelected
+            )
+
+            InsulinSettingsSection(
+                uiState = uiState,
+                onToggleRequested = onInsulinToggleRequested,
+                onUnitsChange = onInsulinUnitsChange,
+                onCarbsChange = onInsulinCarbsChange,
+                onSaveClick = onSaveInsulinClick
             )
 
             AiSettingsSection(
@@ -213,6 +254,337 @@ private fun ThemeSettingsSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+/**
+ * Seção para ativar e configurar o fator de sensibilidade (unidades de insulina rápida
+ * por gramas de carboidrato, ex.: 1 un para 10 g).
+ */
+@Composable
+private fun InsulinSettingsSection(
+    uiState: SettingsUiState,
+    onToggleRequested: (Boolean) -> Unit,
+    onUnitsChange: (String) -> Unit,
+    onCarbsChange: (String) -> Unit,
+    onSaveClick: () -> Unit
+) {
+    val carboColors = CarboTheme.colors
+    val isActive = uiState.savedInsulinSettings.isActive
+    val savedRatioBadge = uiState.savedInsulinSettings.formatRatioBadge()
+
+    val previewUnits = InsulinSettings.parsePositiveDecimal(uiState.insulinUnitsInput)
+    val previewCarbs = InsulinSettings.parsePositiveDecimal(uiState.insulinCarbsInput)
+
+    CarboPanel {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.Vaccines,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
+                Column {
+                    Text(
+                        text = "INSULINA RÁPIDA",
+                        style = CarboMonoStyles.eyebrow,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Fator de sensibilidade",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            Switch(
+                checked = uiState.insulinEnabled,
+                onCheckedChange = onToggleRequested,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    uncheckedTrackColor = carboColors.recessedSurface,
+                    uncheckedBorderColor = carboColors.hairlineBorder
+                )
+            )
+        }
+
+        // Indicador de status do cálculo na tela principal
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = carboColors.recessedSurface,
+            border = BorderStroke(1.dp, carboColors.hairlineBorder),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isActive) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outline
+                            }
+                        )
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = when {
+                            isActive && savedRatioBadge != null -> "ATIVO · $savedRatioBadge CARB"
+                            uiState.insulinEnabled -> "AGUARDANDO CONFIGURAÇÃO"
+                            else -> "CÁLCULO DESATIVADO"
+                        },
+                        style = CarboMonoStyles.eyebrow,
+                        color = if (isActive) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                    Text(
+                        text = when {
+                            isActive -> "Exibido abaixo dos alimentos identificados na tela principal."
+                            uiState.insulinEnabled -> "Preencha sua proporção abaixo e salve para ativar na tela principal."
+                            else -> "Ative acima e informe sua proporção (ex.: 1 un para 10 g) para exibir na tela principal."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = uiState.insulinEnabled,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    LabeledFieldBlock(
+                        label = "Unidades",
+                        value = uiState.insulinUnitsInput,
+                        onValueChange = onUnitsChange,
+                        placeholder = "1",
+                        suffixText = "un",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    LabeledFieldBlock(
+                        label = "Para carboidratos",
+                        value = uiState.insulinCarbsInput,
+                        onValueChange = onCarbsChange,
+                        placeholder = "Ex: 10",
+                        suffixText = "g",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1.15f)
+                    )
+                }
+
+                Text(
+                    text = if (previewUnits != null && previewCarbs != null) {
+                        val u = InsulinSettings.formatCompactDecimal(previewUnits)
+                        val c = InsulinSettings.formatCompactDecimal(previewCarbs)
+                        "Proporção configurada: $u un de insulina rápida para cada $c g de carboidrato."
+                    } else {
+                        "Informe quantas unidades de insulina rápida você utiliza por gramas de carboidrato (ex.: 1 un para 10 g)."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                uiState.insulinErrorMessage?.let { errorMsg ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ErrorOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = errorMsg,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
+                uiState.insulinStatusMessage?.let { message ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
+                TactilePrimaryButton(
+                    onClick = onSaveClick,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Salvar fator de sensibilidade")
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .padding(top = 1.dp)
+                            .size(15.dp)
+                    )
+                    Text(
+                        text = "O cálculo serve apenas como base de apoio. Não confie puramente no aplicativo para definir sua dose.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Diálogo obrigatório exibido ao ativar o cálculo de insulina rápida, alertando o usuário
+ * a não confiar puramente no cálculo do aplicativo e utilizá-lo apenas como referência base.
+ */
+@Composable
+private fun InsulinSafetyWarningDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
+        containerColor = CarboTheme.colors.panelSurface,
+        icon = {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                modifier = Modifier.size(44.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Outlined.WarningAmber,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+        },
+        title = {
+            Text(
+                text = "Aviso importante",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "O cálculo de insulina rápida do CarboViewer serve apenas como base de apoio para o seu cálculo.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Não confie puramente no resultado exibido pelo aplicativo para aplicar insulina. A estimativa de carboidratos por foto possui margem de erro e fatores individuais (como glicemia atual, insulina ativa e atividade física) não são considerados. Siga sempre a orientação do seu médico ou endocrinologista.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = "Cancelar",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            ) {
+                Text(
+                    text = "Entendi e ativar",
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -476,21 +848,12 @@ private fun DirectConnectionDiagnosticsSection(
             border = BorderStroke(1.dp, carboColors.hairlineBorder),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = "MODO AUTÔNOMO (SEM PC)",
-                    style = CarboMonoStyles.eyebrow,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "As fotos são analisadas diretamente pelo celular na API ${provider.displayName}, sem servidor intermediário.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text(
+                text = "As fotos são analisadas diretamente pelo celular na API ${provider.displayName}, sem servidor intermediário.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(14.dp)
+            )
         }
 
         TactileSecondaryButton(
@@ -548,7 +911,15 @@ private fun SettingsScreenPreview() {
                     model = "gemini-2.5-flash",
                     apiKey = "AIzaSyDemoKey1234"
                 ),
-                statusMessage = "Configurações salvas neste dispositivo."
+                statusMessage = "Configurações salvas neste dispositivo.",
+                insulinEnabled = true,
+                insulinUnitsInput = "1",
+                insulinCarbsInput = "10",
+                savedInsulinSettings = InsulinSettings(
+                    enabled = true,
+                    insulinUnits = 1.0,
+                    carbsGrams = 10.0
+                )
             ),
             onBackClick = {},
             onProviderSelected = {},

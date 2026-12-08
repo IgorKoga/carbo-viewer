@@ -53,4 +53,4 @@ Pré-requisitos: Android Studio (ou JDK 11+ com Android SDK configurado).
 
 ## Licença
 
-Este projeto está licenciado sob a licença MIT — veja o arquivo [LICENSE](LICENSE) para mais detalhes.
+Este projeto está licenciado sob a licença GNU General Public License v3.0 (GPL-3.0) — veja o arquivo [LICENSE](LICENSE) para mais detalhes.

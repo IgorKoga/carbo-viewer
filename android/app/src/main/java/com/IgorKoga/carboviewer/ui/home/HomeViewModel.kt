@@ -28,8 +28,21 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      * `_uiState` é mutável e privado: só o ViewModel pode alterar o estado.
      * `uiState` é somente leitura e exposto para a tela observar em Compose.
      */
-    private val _uiState = MutableStateFlow(HomeUiState())
+    private val _uiState = MutableStateFlow(
+        HomeUiState(insulinSettings = repository.loadInsulinSettings())
+    )
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+
+    /**
+     * Recarrega as configurações de insulina rápida salvas em Configurações.
+     * Chamado quando a tela principal volta a ficar visível após ajustes.
+     */
+    fun refreshInsulinSettings() {
+        val latest = repository.loadInsulinSettings()
+        _uiState.update { current ->
+            if (current.insulinSettings == latest) current else current.copy(insulinSettings = latest)
+        }
+    }
 
     /**
      * Chamado quando o usuário escolhe uma imagem da galeria ou tira uma foto pela câmera.
@@ -64,7 +77,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Envia a foto selecionada, o peso aproximado opcional e as configurações de IA
-     * salvas (da seção de Configurações) para o backend Rust analisar.
+     * salvas (da seção de Configurações) diretamente para o provedor de IA analisar.
      */
     fun analyzeSelectedImage() {
         val currentState = _uiState.value
@@ -85,12 +98,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             .toDoubleOrNull()
             ?.takeIf { it > 0.0 }
 
-        // Lê sempre a configuração mais recente salva na tela de Configurações
+        // Lê sempre as configurações mais recentes salvas na tela de Configurações
         val aiSettings = repository.loadAiSettings()
+        val latestInsulinSettings = repository.loadInsulinSettings()
 
         // `viewModelScope.launch` inicia uma corrotina vinculada ao ciclo de vida do ViewModel
         viewModelScope.launch {
-            _uiState.update { it.copy(analysisState = AnalysisResultState.Loading) }
+            _uiState.update {
+                it.copy(
+                    analysisState = AnalysisResultState.Loading,
+                    insulinSettings = latestInsulinSettings
+                )
+            }
 
             repository.analyzePlate(
                 imageUri = imageUri,
@@ -99,7 +118,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             )
                 .onSuccess { response ->
                     _uiState.update {
-                        it.copy(analysisState = AnalysisResultState.Success(response))
+                        it.copy(
+                            analysisState = AnalysisResultState.Success(response),
+                            insulinSettings = repository.loadInsulinSettings()
+                        )
                     }
                 }
                 .onFailure { throwable ->
@@ -124,6 +146,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      * Limpa a foto selecionada e volta a tela para o estado inicial.
      */
     fun clearSelection() {
-        _uiState.value = HomeUiState()
+        _uiState.value = HomeUiState(insulinSettings = repository.loadInsulinSettings())
     }
 }

@@ -7,6 +7,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -38,10 +41,12 @@ import androidx.compose.material.icons.outlined.CenterFocusWeak
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Scale
 import androidx.compose.material.icons.outlined.Troubleshoot
+import androidx.compose.material.icons.outlined.Vaccines
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,6 +54,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +79,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.IgorKoga.carboviewer.data.model.CarboAnalysisResponse
 import com.IgorKoga.carboviewer.data.model.DetectedFood
+import com.IgorKoga.carboviewer.data.model.InsulinSettings
 import com.IgorKoga.carboviewer.ui.components.AnalysisSkeletonPanel
 import com.IgorKoga.carboviewer.ui.components.AnimatedCarbMetric
 import com.IgorKoga.carboviewer.ui.components.CarboPanel
@@ -101,6 +108,11 @@ fun HomeScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+
+    // Atualiza o fator de insulina sempre que o usuário volta das Configurações
+    LaunchedEffect(Unit) {
+        viewModel.refreshInsulinSettings()
+    }
 
     var pendingCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
 
@@ -250,7 +262,10 @@ fun HomeScreenContent(
             }
         }
 
-        AnalysisResultSection(analysisState = uiState.analysisState)
+        AnalysisResultSection(
+            analysisState = uiState.analysisState,
+            insulinSettings = uiState.insulinSettings
+        )
 
         Spacer(modifier = Modifier.height(8.dp))
     }
@@ -496,7 +511,10 @@ private fun PlateViewfinderStage(
 }
 
 @Composable
-private fun AnalysisResultSection(analysisState: AnalysisResultState) {
+private fun AnalysisResultSection(
+    analysisState: AnalysisResultState,
+    insulinSettings: InsulinSettings
+) {
     AnimatedContent(
         targetState = analysisState,
         transitionSpec = {
@@ -544,16 +562,22 @@ private fun AnalysisResultSection(analysisState: AnalysisResultState) {
             }
 
             is AnalysisResultState.Success -> {
-                AnalysisSuccessView(response = state.response)
+                AnalysisSuccessView(
+                    response = state.response,
+                    insulinSettings = insulinSettings
+                )
             }
         }
     }
 }
 
 @Composable
-private fun AnalysisSuccessView(response: CarboAnalysisResponse) {
+private fun AnalysisSuccessView(
+    response: CarboAnalysisResponse,
+    insulinSettings: InsulinSettings
+) {
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        // Bloco principal de métrica: único painel elevado da seção
+        // Bloco principal de métrica: único painel elevado da seção de carboidratos
         CarboPanel {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -607,6 +631,133 @@ private fun AnalysisSuccessView(response: CarboAnalysisResponse) {
                         )
                     }
                 }
+            }
+        }
+
+        // Cálculo opcional de insulina rápida abaixo dos alimentos identificados
+        // (exibido somente quando ativado e configurado nas Configurações)
+        val estimatedInsulinUnits = insulinSettings.calculateRapidInsulinUnits(response.totalCarbsGrams)
+        if (estimatedInsulinUnits != null) {
+            RapidInsulinEstimateSection(
+                totalCarbsGrams = response.totalCarbsGrams,
+                estimatedUnits = estimatedInsulinUnits,
+                insulinSettings = insulinSettings
+            )
+        }
+    }
+}
+
+/**
+ * Seção de estimativa de insulina rápida exibida abaixo dos alimentos identificados
+ * quando o recurso está ativado e configurado nas Configurações.
+ */
+@Composable
+private fun RapidInsulinEstimateSection(
+    totalCarbsGrams: Double,
+    estimatedUnits: Double,
+    insulinSettings: InsulinSettings
+) {
+    val animatedUnits by animateFloatAsState(
+        targetValue = estimatedUnits.toFloat(),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "rapid_insulin_units"
+    )
+    val ratioBadge = insulinSettings.formatRatioBadge()
+    val unitsFactorText = InsulinSettings.formatCompactDecimal(
+        insulinSettings.insulinUnits ?: InsulinSettings.DEFAULT_INSULIN_UNITS
+    )
+    val carbsFactorText = InsulinSettings.formatCompactDecimal(insulinSettings.carbsGrams ?: 0.0)
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        HairlineSectionHeader(
+            label = "Insulina rápida estimada",
+            trailing = ratioBadge?.let { badge ->
+                { MonoStatusBadge(text = badge, highlighted = true) }
+            }
+        )
+
+        CarboPanel {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "BASE DE CÁLCULO",
+                        style = CarboMonoStyles.eyebrow,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = formatGrams(animatedUnits.toDouble()),
+                            style = CarboMonoStyles.metricHero,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "un",
+                            style = CarboMonoStyles.metricMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 5.dp)
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(42.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.Vaccines,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = CarboTheme.colors.recessedSurface,
+                border = BorderStroke(1.dp, CarboTheme.colors.hairlineBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "${formatGrams(totalCarbsGrams)} g ÷ $carbsFactorText g × $unitsFactorText un = ${formatGrams(estimatedUnits)} un",
+                    style = CarboMonoStyles.metricSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                )
+            }
+
+            HorizontalDivider(thickness = 1.dp, color = CarboTheme.colors.hairlineBorder)
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(top = 1.dp)
+                        .size(15.dp)
+                )
+                Text(
+                    text = "Estimativa apenas como base para o seu cálculo. Não confie puramente no aplicativo e siga sempre a orientação médica.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -731,6 +882,11 @@ private fun HomeScreenSuccessDarkPreview() {
                             confidence = "alta",
                             notes = "Estimativa calibrada pelo peso total informado."
                         )
+                    ),
+                    insulinSettings = InsulinSettings(
+                        enabled = true,
+                        insulinUnits = 1.0,
+                        carbsGrams = 10.0
                     )
                 ),
                 onOpenSettingsClick = {},

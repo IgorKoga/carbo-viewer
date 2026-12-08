@@ -5,8 +5,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import com.IgorKoga.carboviewer.data.local.AiSettingsStorage
+import com.IgorKoga.carboviewer.data.local.InsulinSettingsStorage
 import com.IgorKoga.carboviewer.data.model.AiSettings
 import com.IgorKoga.carboviewer.data.model.CarboAnalysisResponse
+import com.IgorKoga.carboviewer.data.model.InsulinSettings
 import com.IgorKoga.carboviewer.data.network.DirectAiAnalyzer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,14 +17,16 @@ import java.io.ByteArrayOutputStream
 /**
  * Camada Repository (Repositório).
  *
- * Centraliza a persistência local das credenciais de IA, o preparo/otimização
- * da foto do prato no dispositivo e a chamada direta às APIs multimodais via [DirectAiAnalyzer],
- * permitindo que o aplicativo funcione de forma autônoma no celular (sem PC).
+ * Centraliza a persistência local das credenciais de IA, as preferências do cálculo
+ * de insulina rápida, o preparo/otimização da foto do prato no dispositivo e a chamada
+ * direta às APIs multimodais via [DirectAiAnalyzer], permitindo que o aplicativo
+ * funcione de forma autônoma no celular (sem PC).
  */
 class CarboRepository(
     private val context: Context,
     private val directAiAnalyzer: DirectAiAnalyzer = DirectAiAnalyzer(),
-    private val settingsStorage: AiSettingsStorage = AiSettingsStorage(context)
+    private val settingsStorage: AiSettingsStorage = AiSettingsStorage(context),
+    private val insulinSettingsStorage: InsulinSettingsStorage = InsulinSettingsStorage(context)
 ) {
 
     /** Carrega as configurações de IA salvas localmente no dispositivo. */
@@ -37,6 +41,14 @@ class CarboRepository(
     fun clearAiApiKey(): AiSettings {
         settingsStorage.clearApiKey()
         return settingsStorage.load()
+    }
+
+    /** Carrega as configurações locais do cálculo de insulina rápida. */
+    fun loadInsulinSettings(): InsulinSettings = insulinSettingsStorage.load()
+
+    /** Salva as configurações locais do cálculo de insulina rápida. */
+    fun saveInsulinSettings(settings: InsulinSettings) {
+        insulinSettingsStorage.save(settings)
     }
 
     /**

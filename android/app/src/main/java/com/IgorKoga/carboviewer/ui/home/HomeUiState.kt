@@ -2,6 +2,7 @@ package com.IgorKoga.carboviewer.ui.home
 
 import android.net.Uri
 import com.IgorKoga.carboviewer.data.model.CarboAnalysisResponse
+import com.IgorKoga.carboviewer.data.model.InsulinSettings
 
 /**
  * Representa TODO o estado visual da tela principal ([HomeScreen]).
@@ -19,11 +20,14 @@ data class HomeUiState(
     val mealWeightInput: String = "",
 
     /** Estado atual da análise de carboidratos (parado, carregando, sucesso ou erro). */
-    val analysisState: AnalysisResultState = AnalysisResultState.Idle
+    val analysisState: AnalysisResultState = AnalysisResultState.Idle,
+
+    /** Configuração opcional do fator de sensibilidade de insulina rápida (ativa somente se configurada). */
+    val insulinSettings: InsulinSettings = InsulinSettings()
 )
 
 /**
- * Estados possíveis do resultado da análise vinda do backend Rust + IA.
+ * Estados possíveis do resultado da análise vinda da IA multimodal.
  *
  * Usar uma `sealed interface` garante que o compilador nos obrigue a tratar
  * todos os casos possíveis (`when (state)`) na tela.
@@ -32,12 +36,12 @@ sealed interface AnalysisResultState {
     /** Nenhuma análise iniciada ainda. */
     data object Idle : AnalysisResultState
 
-    /** Aguardando resposta do backend Rust / API da IA. */
+    /** Aguardando resposta da API de IA configurada. */
     data object Loading : AnalysisResultState
 
     /** Análise concluída com sucesso. */
     data class Success(val response: CarboAnalysisResponse) : AnalysisResultState
 
-    /** Ocorreu um erro (ex: servidor Rust desligado, chave ausente/inválida ou falha na imagem). */
+    /** Ocorreu um erro (ex: chave ausente/inválida, sem conexão ou falha na imagem). */
     data class Error(val message: String) : AnalysisResultState
 }
