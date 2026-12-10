@@ -41,6 +41,10 @@ val CrimsonLightOnError = Color(0xFFFFFFFF)
 val CrimsonLightErrorContainer = Color(0xFFFEF3F2)
 val CrimsonLightOnErrorContainer = Color(0xFF7A271A)
 
+val AmberLightWarning = Color(0xFFB54708)
+val AmberLightWarningContainer = Color(0xFFFFFAEB)
+val AmberLightOnWarningContainer = Color(0xFF7A2E0E)
+
 // ---------------------------------------------------------------------------
 // Dark Mode — Grafite Fosco + Superfícies Elevadas + Sálvia Esmeralda
 // ---------------------------------------------------------------------------
@@ -69,6 +73,10 @@ val CrimsonDarkError = Color(0xFFF07167)
 val CrimsonDarkOnError = Color(0xFF440B07)
 val CrimsonDarkErrorContainer = Color(0xFF2D1614)
 val CrimsonDarkOnErrorContainer = Color(0xFFFCDAD7)
+
+val AmberDarkWarning = Color(0xFFF5B85B)
+val AmberDarkWarningContainer = Color(0xFF2B2214)
+val AmberDarkOnWarningContainer = Color(0xFFFDE6C2)
 
 // ---------------------------------------------------------------------------
 // Reflexo sutil ("Liquid Glass" 1px inner edge) e tokens de marca

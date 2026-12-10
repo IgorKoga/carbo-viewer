@@ -716,6 +716,21 @@ private fun AiSettingsSection(
             placeholder = uiState.selectedProvider.defaultModel.ifBlank { "Ex: nome-do-modelo" }
         )
 
+        if (uiState.selectedProvider.suggestedModels.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                uiState.selectedProvider.suggestedModels.forEach { suggested ->
+                    CarboPillChip(
+                        label = suggested,
+                        selected = uiState.modelInput.trim().equals(suggested, ignoreCase = true),
+                        onClick = { onModelChange(suggested) }
+                    )
+                }
+            }
+        }
+
         if (uiState.selectedProvider == AiProvider.CUSTOM) {
             LabeledFieldBlock(
                 label = "URL do endpoint (compatível com OpenAI)",

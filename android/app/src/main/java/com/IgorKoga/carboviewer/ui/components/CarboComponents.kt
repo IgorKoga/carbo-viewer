@@ -39,7 +39,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Vaccines
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -50,6 +56,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import com.IgorKoga.carboviewer.data.model.InsulinSettings
+import com.IgorKoga.carboviewer.data.model.MealHealthRating
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -458,6 +468,8 @@ fun LabeledFieldBlock(
     helperText: String? = null,
     enabled: Boolean = true,
     singleLine: Boolean = true,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     leadingIcon: (@Composable () -> Unit)? = null,
@@ -481,6 +493,8 @@ fun LabeledFieldBlock(
             onValueChange = onValueChange,
             enabled = enabled,
             singleLine = singleLine,
+            minLines = minLines,
+            maxLines = maxLines,
             placeholder = if (placeholder.isNotEmpty()) {
                 {
                     Text(
@@ -899,4 +913,226 @@ fun EditorialEmptyState(
 
         action?.invoke()
     }
+}
+
+/**
+ * Tokens visuais (ícone vetorial + cores semânticas) para os três níveis de [MealHealthRating],
+ * mantendo o Design System técnico sem uso de emojis na interface.
+ */
+data class HealthRatingVisuals(
+    val icon: ImageVector,
+    val containerColor: Color,
+    val contentColor: Color,
+    val accentColor: Color,
+    val borderColor: Color
+)
+
+@Composable
+fun rememberHealthRatingVisuals(rating: MealHealthRating): HealthRatingVisuals {
+    val carboColors = CarboTheme.colors
+    return when (rating) {
+        MealHealthRating.HEALTHY -> HealthRatingVisuals(
+            icon = Icons.Outlined.CheckCircle,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            accentColor = MaterialTheme.colorScheme.primary,
+            borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+        )
+
+        MealHealthRating.MODERATE -> HealthRatingVisuals(
+            icon = Icons.Outlined.WarningAmber,
+            containerColor = carboColors.warningContainer,
+            contentColor = carboColors.onWarningContainer,
+            accentColor = carboColors.warning,
+            borderColor = carboColors.warning.copy(alpha = 0.30f)
+        )
+
+        MealHealthRating.UNHEALTHY -> HealthRatingVisuals(
+            icon = Icons.Outlined.ErrorOutline,
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            accentColor = MaterialTheme.colorScheme.error,
+            borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.32f)
+        )
+    }
+}
+
+/**
+ * Seção compartilhada de estimativa de insulina rápida reutilizada nas abas
+ * "Foto", "Meus Pratos" e "Gramas" sempre que o recurso estiver ativo nas Configurações.
+ */
+@Composable
+fun RapidInsulinEstimateCard(
+    totalCarbsGrams: Double,
+    insulinSettings: InsulinSettings,
+    modifier: Modifier = Modifier
+) {
+    val estimatedUnits = insulinSettings.calculateRapidInsulinUnits(totalCarbsGrams) ?: return
+    val animatedUnits by animateFloatAsState(
+        targetValue = estimatedUnits.toFloat(),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "shared_rapid_insulin_units"
+    )
+    val ratioBadge = insulinSettings.formatRatioBadge()
+    val unitsFactorText = InsulinSettings.formatCompactDecimal(
+        insulinSettings.insulinUnits ?: InsulinSettings.DEFAULT_INSULIN_UNITS
+    )
+    val carbsFactorText = InsulinSettings.formatCompactDecimal(insulinSettings.carbsGrams ?: 0.0)
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        HairlineSectionHeader(
+            label = "Insulina rápida estimada",
+            trailing = ratioBadge?.let { badge ->
+                { MonoStatusBadge(text = badge, highlighted = true) }
+            }
+        )
+
+        CarboPanel {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "BASE DE CÁLCULO",
+                        style = CarboMonoStyles.eyebrow,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = String.format(Locale.getDefault(), "%.1f", animatedUnits.toDouble()),
+                            style = CarboMonoStyles.metricHero,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "un",
+                            style = CarboMonoStyles.metricMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 5.dp)
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(42.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.Vaccines,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = CarboTheme.colors.recessedSurface,
+                border = BorderStroke(1.dp, CarboTheme.colors.hairlineBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "${String.format(Locale.getDefault(), "%.1f", totalCarbsGrams)} g ÷ $carbsFactorText g × $unitsFactorText un = ${String.format(Locale.getDefault(), "%.1f", estimatedUnits)} un",
+                    style = CarboMonoStyles.metricSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                )
+            }
+
+            HorizontalDivider(thickness = 1.dp, color = CarboTheme.colors.hairlineBorder)
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(top = 1.dp)
+                        .size(15.dp)
+                )
+                Text(
+                    text = "Estimativa apenas como base para o seu cálculo. Não confie puramente no aplicativo e siga sempre a orientação médica.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Diálogo padronizado para registrar uma refeição (da aba Foto, Pratos ou Gramas)
+ * no Feed Particular de 90 dias.
+ */
+@Composable
+fun SaveMealToFeedDialog(
+    titleInput: String,
+    onTitleChange: (String) -> Unit,
+    isSaving: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    description: String = "Os dados da refeição (carboidratos, itens e estimativa de insulina) ficam salvos localmente por até 90 dias, sem guardar fotos."
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = CarboTheme.colors.panelSurface,
+        title = {
+            Text(
+                text = "Salvar no feed particular",
+                style = MaterialTheme.typography.titleMedium
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                LabeledFieldBlock(
+                    label = "Nome da refeição",
+                    value = titleInput,
+                    onValueChange = onTitleChange,
+                    placeholder = "Ex: Almoço de terça",
+                    enabled = !isSaving,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences
+                    )
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                enabled = !isSaving
+            ) {
+                Text(if (isSaving) "Salvando..." else "Salvar")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !isSaving
+            ) {
+                Text("Cancelar")
+            }
+        }
+    )
 }

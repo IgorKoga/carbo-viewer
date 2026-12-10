@@ -313,5 +313,203 @@
     "unit_name": "fatia",
     "unit_grams": 100.0,
     "source": "TBCA (USP)"
+  },
+  {
+    "id": "pao_forma_tradicional",
+    "name": "Pão de forma tradicional",
+    "category": "Pães e Lanches",
+    "carbs_per_100g": 49.9,
+    "unit_name": "fatia",
+    "unit_grams": 25.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "biscoito_agua_e_sal",
+    "name": "Biscoito água e sal (cream cracker)",
+    "category": "Pães e Lanches",
+    "carbs_per_100g": 68.7,
+    "unit_name": "unidade",
+    "unit_grams": 7.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "torrada_tradicional",
+    "name": "Torrada de pão francês",
+    "category": "Pães e Lanches",
+    "carbs_per_100g": 74.6,
+    "unit_name": "unidade",
+    "unit_grams": 15.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "pastel_frito_carne",
+    "name": "Pastel de carne frito",
+    "category": "Pães e Lanches",
+    "carbs_per_100g": 43.8,
+    "unit_name": "unidade média",
+    "unit_grams": 100.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "coxinha_frango",
+    "name": "Coxinha de frango frita",
+    "category": "Pães e Lanches",
+    "carbs_per_100g": 34.5,
+    "unit_name": "unidade média",
+    "unit_grams": 90.0,
+    "source": "TBCA (USP)"
+  },
+  {
+    "id": "polenta_cozida",
+    "name": "Polenta cozida (angu)",
+    "category": "Cereais e Massas",
+    "carbs_per_100g": 23.3,
+    "unit_name": "colher de servir",
+    "unit_grams": 60.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "lentilha_cozida",
+    "name": "Lentilha cozida",
+    "category": "Leguminosas",
+    "carbs_per_100g": 16.3,
+    "unit_name": "concha média",
+    "unit_grams": 80.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "grao_de_bico_cozido",
+    "name": "Grão-de-bico cozido",
+    "category": "Leguminosas",
+    "carbs_per_100g": 27.4,
+    "unit_name": "colher de sopa",
+    "unit_grams": 22.0,
+    "source": "TBCA (USP)"
+  },
+  {
+    "id": "inhame_cozido",
+    "name": "Inhame cozido",
+    "category": "Farinhas e Raízes",
+    "carbs_per_100g": 23.2,
+    "unit_name": "pedaço médio",
+    "unit_grams": 90.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "iogurte_natural",
+    "name": "Iogurte natural integral",
+    "category": "Laticínios",
+    "carbs_per_100g": 1.9,
+    "unit_name": "pote",
+    "unit_grams": 170.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "requeijao_cremoso",
+    "name": "Requeijão cremoso",
+    "category": "Laticínios",
+    "carbs_per_100g": 2.4,
+    "unit_name": "colher de sopa",
+    "unit_grams": 30.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "mamao_papaia",
+    "name": "Mamão papaia cru",
+    "category": "Frutas",
+    "carbs_per_100g": 10.4,
+    "unit_name": "metade pequena",
+    "unit_grams": 150.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "manga_palmer",
+    "name": "Manga crua",
+    "category": "Frutas",
+    "carbs_per_100g": 16.7,
+    "unit_name": "fatia grande",
+    "unit_grams": 100.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "melancia_crua",
+    "name": "Melancia crua",
+    "category": "Frutas",
+    "carbs_per_100g": 8.1,
+    "unit_name": "fatia média",
+    "unit_grams": 200.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "uva_italia",
+    "name": "Uva Itália crua",
+    "category": "Frutas",
+    "carbs_per_100g": 13.6,
+    "unit_name": "cacho pequeno",
+    "unit_grams": 100.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "abacate_cru",
+    "name": "Abacate cru",
+    "category": "Frutas",
+    "carbs_per_100g": 6.0,
+    "unit_name": "colher de sopa",
+    "unit_grams": 45.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "acai_polpa_adocada",
+    "name": "Açaí na tigela (com xarope de guaraná)",
+    "category": "Frutas",
+    "carbs_per_100g": 21.5,
+    "unit_name": "tigela pequena",
+    "unit_grams": 200.0,
+    "source": "TBCA (USP)"
+  },
+  {
+    "id": "suco_laranja_integral",
+    "name": "Suco de laranja integral",
+    "category": "Bebidas",
+    "carbs_per_100g": 10.4,
+    "unit_name": "copo americano",
+    "unit_grams": 200.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "refrigerante_tradicional",
+    "name": "Refrigerante tradicional (cola/guaraná)",
+    "category": "Bebidas",
+    "carbs_per_100g": 10.5,
+    "unit_name": "copo (200ml)",
+    "unit_grams": 200.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "cafe_com_acucar",
+    "name": "Café coado adoçado",
+    "category": "Bebidas",
+    "carbs_per_100g": 8.0,
+    "unit_name": "xícara pequena",
+    "unit_grams": 50.0,
+    "source": "TBCA (USP)"
+  },
+  {
+    "id": "bolo_simples",
+    "name": "Bolo simples (trigo/fubá)",
+    "category": "Doces e Sobremesas",
+    "carbs_per_100g": 54.0,
+    "unit_name": "fatia média",
+    "unit_grams": 60.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
+  },
+  {
+    "id": "chocolate_ao_leite",
+    "name": "Chocolate ao leite",
+    "category": "Doces e Sobremesas",
+    "carbs_per_100g": 59.6,
+    "unit_name": "quadradinho (25g)",
+    "unit_grams": 25.0,
+    "source": "TACO 4ª ed. (NEPA/UNICAMP)"
   }
 ]

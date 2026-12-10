@@ -1,6 +1,7 @@
 package com.IgorKoga.carboviewer.ui.calculator
 
 import com.IgorKoga.carboviewer.data.model.BrazilianFoodItem
+import com.IgorKoga.carboviewer.data.model.InsulinSettings
 import com.IgorKoga.carboviewer.data.model.MealCompositionPreset
 import com.IgorKoga.carboviewer.data.model.MealItemEntry
 
@@ -28,7 +29,14 @@ data class CalculatorUiState(
     val filteredFoods: List<BrazilianFoodItem> = emptyList(),
     val selectedFood: BrazilianFoodItem? = null,
     val foodGramsInput: String = "100",
-    val customEntries: List<MealItemEntry> = emptyList()
+    val customEntries: List<MealItemEntry> = emptyList(),
+
+    // --- Integração com Insulina Rápida e Feed Particular ---
+    val insulinSettings: InsulinSettings = InsulinSettings(),
+    val isSaveToFeedDialogOpen: Boolean = false,
+    val feedTitleInput: String = "",
+    val isSavingToFeed: Boolean = false,
+    val feedbackMessage: String? = null
 ) {
     /** Total de carboidratos (em gramas) no modo atualmente selecionado. */
     val totalCarbsGrams: Double

@@ -27,7 +27,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Scale
 import androidx.compose.material.icons.outlined.Search
@@ -39,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -51,6 +54,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.IgorKoga.carboviewer.data.model.BrazilianFoodItem
+import com.IgorKoga.carboviewer.data.model.InsulinSettings
 import com.IgorKoga.carboviewer.data.model.MealCompositionPreset
 import com.IgorKoga.carboviewer.data.model.MealItemEntry
 import com.IgorKoga.carboviewer.ui.components.AnimatedCarbMetric
@@ -61,7 +65,10 @@ import com.IgorKoga.carboviewer.ui.components.EditorialScreenHeader
 import com.IgorKoga.carboviewer.ui.components.HairlineSectionHeader
 import com.IgorKoga.carboviewer.ui.components.LabeledFieldBlock
 import com.IgorKoga.carboviewer.ui.components.MonoStatusBadge
+import com.IgorKoga.carboviewer.ui.components.RapidInsulinEstimateCard
+import com.IgorKoga.carboviewer.ui.components.SaveMealToFeedDialog
 import com.IgorKoga.carboviewer.ui.components.TactilePrimaryButton
+import com.IgorKoga.carboviewer.ui.components.TactileSecondaryButton
 import com.IgorKoga.carboviewer.ui.components.tactilePress
 import com.IgorKoga.carboviewer.ui.theme.CarboMonoStyles
 import com.IgorKoga.carboviewer.ui.theme.CarboTheme
@@ -79,6 +86,10 @@ fun CalculatorScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
+    LaunchedEffect(Unit) {
+        viewModel.refreshInsulinSettings()
+    }
+
     CalculatorScreenContent(
         uiState = uiState,
         onOpenSettingsClick = onOpenSettingsClick,
@@ -91,6 +102,11 @@ fun CalculatorScreen(
         onAddFoodClick = viewModel::addSelectedFoodToMeal,
         onRemoveEntryClick = viewModel::removeCustomEntry,
         onClearMealClick = viewModel::clearCustomMeal,
+        onOpenSaveToFeedDialog = viewModel::openSaveToFeedDialog,
+        onFeedTitleChange = viewModel::onFeedTitleChange,
+        onDismissSaveToFeedDialog = viewModel::dismissSaveToFeedDialog,
+        onConfirmSaveToFeed = viewModel::confirmSaveToFeed,
+        onDismissFeedback = viewModel::dismissFeedback,
         modifier = modifier
     )
 }
@@ -108,6 +124,11 @@ fun CalculatorScreenContent(
     onAddFoodClick: () -> Unit,
     onRemoveEntryClick: (String) -> Unit,
     onClearMealClick: () -> Unit,
+    onOpenSaveToFeedDialog: () -> Unit = {},
+    onFeedTitleChange: (String) -> Unit = {},
+    onDismissSaveToFeedDialog: () -> Unit = {},
+    onConfirmSaveToFeed: () -> Unit = {},
+    onDismissFeedback: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -123,6 +144,39 @@ fun CalculatorScreenContent(
             subtitle = "Estime offline pelo peso total ou some cada alimento com precisão.",
             onOpenSettingsClick = onOpenSettingsClick
         )
+
+        uiState.feedbackMessage?.let { message ->
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(
+                        onClick = onDismissFeedback,
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Fechar aviso",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+        }
 
         CarboSegmentedControl(
             options = CalculatorMode.entries,
@@ -168,11 +222,24 @@ fun CalculatorScreenContent(
             totalCarbsGrams = uiState.totalCarbsGrams,
             totalMealGrams = uiState.totalMealGrams,
             entries = uiState.activeEntries,
+            insulinSettings = uiState.insulinSettings,
+            isSavingToFeed = uiState.isSavingToFeed,
+            onSaveToFeedClick = onOpenSaveToFeedDialog,
             onRemoveEntryClick = onRemoveEntryClick,
             onClearMealClick = onClearMealClick
         )
 
         Spacer(modifier = Modifier.height(8.dp))
+    }
+
+    if (uiState.isSaveToFeedDialogOpen) {
+        SaveMealToFeedDialog(
+            titleInput = uiState.feedTitleInput,
+            onTitleChange = onFeedTitleChange,
+            isSaving = uiState.isSavingToFeed,
+            onDismiss = onDismissSaveToFeedDialog,
+            onConfirm = onConfirmSaveToFeed
+        )
     }
 }
 
@@ -381,6 +448,9 @@ private fun ResultSummarySection(
     totalCarbsGrams: Double,
     totalMealGrams: Double,
     entries: List<MealItemEntry>,
+    insulinSettings: InsulinSettings,
+    isSavingToFeed: Boolean,
+    onSaveToFeedClick: () -> Unit,
     onRemoveEntryClick: (String) -> Unit,
     onClearMealClick: () -> Unit
 ) {
@@ -402,6 +472,27 @@ private fun ResultSummarySection(
                     highlighted = totalMealGrams > 0.0
                 )
             }
+        }
+
+        if (entries.isNotEmpty()) {
+            TactileSecondaryButton(
+                onClick = onSaveToFeedClick,
+                enabled = !isSavingToFeed,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.BookmarkAdd,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(if (isSavingToFeed) "Salvando no feed..." else "Salvar refeição no feed")
+            }
+
+            RapidInsulinEstimateCard(
+                totalCarbsGrams = totalCarbsGrams,
+                insulinSettings = insulinSettings
+            )
         }
 
         HairlineSectionHeader(

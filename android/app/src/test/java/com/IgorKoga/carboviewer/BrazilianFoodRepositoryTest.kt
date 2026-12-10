@@ -51,4 +51,14 @@ class BrazilianFoodRepositoryTest {
         assertEquals(1, result.size)
         assertTrue(result.first().id == "feijao_carioca_cozido")
     }
+
+    @Test
+    fun `searchFoods ignora acentos e cedilha no nome e na categoria`() {
+        val byNameWithoutAccent = repository.searchFoods("feijao")
+        assertEquals(1, byNameWithoutAccent.size)
+        assertEquals("feijao_carioca_cozido", byNameWithoutAccent.first().id)
+
+        val byCategoryWithoutCedilla = repository.searchFoods("hortalicas")
+        assertEquals(2, byCategoryWithoutCedilla.size)
+    }
 }

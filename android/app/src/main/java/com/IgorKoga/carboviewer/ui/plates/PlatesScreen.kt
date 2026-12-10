@@ -33,6 +33,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.BookmarkAdded
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Clear
@@ -44,13 +45,16 @@ import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.RestaurantMenu
 import androidx.compose.material.icons.outlined.Scale
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -64,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.IgorKoga.carboviewer.data.model.BrazilianFoodItem
 import com.IgorKoga.carboviewer.data.model.DailyMealSession
+import com.IgorKoga.carboviewer.data.model.InsulinSettings
 import com.IgorKoga.carboviewer.data.model.PlateCalculationResult
 import com.IgorKoga.carboviewer.data.model.PlateFoodItem
 import com.IgorKoga.carboviewer.data.model.PlateItemMeasureMode
@@ -79,6 +84,8 @@ import com.IgorKoga.carboviewer.ui.components.EditorialScreenHeader
 import com.IgorKoga.carboviewer.ui.components.HairlineSectionHeader
 import com.IgorKoga.carboviewer.ui.components.LabeledFieldBlock
 import com.IgorKoga.carboviewer.ui.components.MonoStatusBadge
+import com.IgorKoga.carboviewer.ui.components.RapidInsulinEstimateCard
+import com.IgorKoga.carboviewer.ui.components.SaveMealToFeedDialog
 import com.IgorKoga.carboviewer.ui.components.SubFlowHeader
 import com.IgorKoga.carboviewer.ui.components.TactilePrimaryButton
 import com.IgorKoga.carboviewer.ui.components.TactileSecondaryButton
@@ -100,6 +107,10 @@ fun PlatesScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
+    LaunchedEffect(Unit) {
+        viewModel.refreshInsulinSettings()
+    }
+
     BackHandler(enabled = uiState.screenMode != PlatesScreenMode.LIST) {
         viewModel.returnToPlateList()
     }
@@ -111,7 +122,13 @@ fun PlatesScreen(
         onStartCreatePlate = viewModel::startCreateNewPlate,
         onStartEditPlate = viewModel::startEditPlate,
         onRepeatPlateClick = viewModel::repeatPlateForToday,
-        onDeletePlateClick = viewModel::deleteSavedPlate,
+        onDeletePlateClick = viewModel::requestDeletePlate,
+        onDismissDeletePlateDialog = viewModel::dismissDeletePlateDialog,
+        onConfirmDeletePlate = viewModel::confirmDeleteSavedPlate,
+        onOpenSaveDailyToFeedDialog = viewModel::openSaveDailyToFeedDialog,
+        onFeedTitleChange = viewModel::onFeedTitleChange,
+        onDismissSaveToFeedDialog = viewModel::dismissSaveToFeedDialog,
+        onConfirmSaveDailyToFeed = viewModel::confirmSaveDailyToFeed,
         onOpenActiveDailyClick = viewModel::openActiveDailySession,
         onReturnToListClick = viewModel::returnToPlateList,
         onEditorNameChange = viewModel::onEditorNameChange,
@@ -147,6 +164,12 @@ fun PlatesScreenContent(
     onStartEditPlate: (String) -> Unit,
     onRepeatPlateClick: (String) -> Unit,
     onDeletePlateClick: (String) -> Unit,
+    onDismissDeletePlateDialog: () -> Unit = {},
+    onConfirmDeletePlate: () -> Unit = {},
+    onOpenSaveDailyToFeedDialog: () -> Unit = {},
+    onFeedTitleChange: (String) -> Unit = {},
+    onDismissSaveToFeedDialog: () -> Unit = {},
+    onConfirmSaveDailyToFeed: () -> Unit = {},
     onOpenActiveDailyClick: () -> Unit,
     onReturnToListClick: () -> Unit,
     onEditorNameChange: (String) -> Unit,
@@ -218,6 +241,7 @@ fun PlatesScreenContent(
                         PlateEditorView(
                             editor = uiState.editor,
                             itemDraft = uiState.itemDraft,
+                            insulinSettings = uiState.insulinSettings,
                             onReturnToListClick = onReturnToListClick,
                             onEditorNameChange = onEditorNameChange,
                             onEditorTotalWeightChange = onEditorTotalWeightChange,
@@ -247,6 +271,9 @@ fun PlatesScreenContent(
                                 totalWeightInput = uiState.dailySessionTotalWeightInput,
                                 calculation = calc,
                                 itemDraft = uiState.itemDraft,
+                                insulinSettings = uiState.insulinSettings,
+                                isSavingToFeed = uiState.isSavingToFeed,
+                                onSaveDailyToFeedClick = onOpenSaveDailyToFeedDialog,
                                 onReturnToListClick = onReturnToListClick,
                                 onDailyTotalWeightChange = onDailyTotalWeightChange,
                                 onResetDailyClick = onResetDailyClick,
@@ -273,6 +300,49 @@ fun PlatesScreenContent(
         }
 
         Spacer(modifier = Modifier.height(8.dp))
+    }
+
+    uiState.pendingDeletePlate?.let { plateToDelete ->
+        AlertDialog(
+            onDismissRequest = onDismissDeletePlateDialog,
+            containerColor = CarboTheme.colors.panelSurface,
+            title = {
+                Text(
+                    text = "Excluir prato salvo?",
+                    style = MaterialTheme.typography.titleMedium
+                )
+            },
+            text = {
+                Text(
+                    text = "O modelo \"${plateToDelete.name}\" será removido permanentemente dos seus pratos salvos.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onConfirmDeletePlate) {
+                    Text(
+                        text = "Excluir",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissDeletePlateDialog) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
+
+    if (uiState.isSaveToFeedDialogOpen) {
+        SaveMealToFeedDialog(
+            titleInput = uiState.feedTitleInput,
+            onTitleChange = onFeedTitleChange,
+            isSaving = uiState.isSavingToFeed,
+            onDismiss = onDismissSaveToFeedDialog,
+            onConfirm = onConfirmSaveDailyToFeed
+        )
     }
 }
 
@@ -540,6 +610,7 @@ private fun CompactIconAction(
 private fun PlateEditorView(
     editor: PlateEditorState,
     itemDraft: ItemDraftState,
+    insulinSettings: InsulinSettings,
     onReturnToListClick: () -> Unit,
     onEditorNameChange: (String) -> Unit,
     onEditorTotalWeightChange: (String) -> Unit,
@@ -594,6 +665,7 @@ private fun PlateEditorView(
     PlateCalculationSummarySection(
         sectionLabel = "Composição do prato",
         calculation = editor.calculation,
+        insulinSettings = insulinSettings,
         emptyText = "Adicione pelo menos um alimento abaixo para calcular os carboidratos.",
         onAdjustItemQuantity = onAdjustItemQuantity,
         onRemoveItemClick = onRemoveItemClick
@@ -637,6 +709,9 @@ private fun DailyMealSessionView(
     totalWeightInput: String,
     calculation: PlateCalculationResult,
     itemDraft: ItemDraftState,
+    insulinSettings: InsulinSettings,
+    isSavingToFeed: Boolean,
+    onSaveDailyToFeedClick: () -> Unit,
     onReturnToListClick: () -> Unit,
     onDailyTotalWeightChange: (String) -> Unit,
     onResetDailyClick: () -> Unit,
@@ -682,10 +757,25 @@ private fun DailyMealSessionView(
     PlateCalculationSummarySection(
         sectionLabel = "Itens de hoje",
         calculation = calculation,
+        insulinSettings = insulinSettings,
         emptyText = "Todos os itens foram removidos. Adicione alimentos abaixo ou restaure o modelo.",
         onAdjustItemQuantity = onAdjustItemQuantity,
         onRemoveItemClick = onRemoveItemClick
     )
+
+    TactileSecondaryButton(
+        onClick = onSaveDailyToFeedClick,
+        enabled = calculation.resolvedItems.isNotEmpty() && !isSavingToFeed,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.BookmarkAdd,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(if (isSavingToFeed) "Salvando no feed..." else "Salvar refeição no feed")
+    }
 
     ItemDraftBuilderPanel(
         eyebrow = "Ajuste rápido",
@@ -740,6 +830,7 @@ private fun DailyMealSessionView(
 private fun PlateCalculationSummarySection(
     sectionLabel: String,
     calculation: PlateCalculationResult,
+    insulinSettings: InsulinSettings,
     emptyText: String,
     onAdjustItemQuantity: (String, Double) -> Unit,
     onRemoveItemClick: (String) -> Unit
@@ -866,6 +957,13 @@ private fun PlateCalculationSummarySection(
                     }
                 }
             }
+        }
+
+        if (calculation.resolvedItems.isNotEmpty()) {
+            RapidInsulinEstimateCard(
+                totalCarbsGrams = calculation.totalCarbsGrams,
+                insulinSettings = insulinSettings
+            )
         }
     }
 }

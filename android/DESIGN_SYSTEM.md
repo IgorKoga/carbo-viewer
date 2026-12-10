@@ -45,7 +45,8 @@ O ícone representa simultaneamente a **silhueta de um prato** e a **abertura de
 | `onSurfaceVariant` | `#555E5A` | `#939E99` | Subtítulos, porções e textos auxiliares |
 | `primary` (Acento único) | `#0E6B4E` | `#4AC296` | CTAs principais, métricas de carboidratos e barras proporcionais |
 | `primaryContainer` | `#E6F4EE` | `#132D24` | Cápsula ativa da dock, chips selecionados e badges em destaque |
-| `error` / `errorContainer` | `#B42318` / `#FEF3F2` | `#F07167` / `#2D1614` | Estados de erro e ações destrutivas |
+| `error` / `errorContainer` | `#B42318` / `#FEF3F2` | `#F07167` / `#2D1614` | Estados de erro, alerta nutricional crítico e ações destrutivas |
+| `warning` / `warningContainer` | `#B54708` / `#FFFAEB` | `#F5B85B` / `#2B2214` | Classificação nutricional moderada e avisos não bloqueantes |
 
 Tokens estendidos (`panelSurface`, `recessedSurface`, `hairlineBorder`, `innerGlassHighlight`, `dockSurface`) são expostos via `CarboTheme.colors` (`CompositionLocal`).
 
@@ -99,13 +100,17 @@ Sempre reutilize os componentes compartilhados ao criar novas telas ou expandir 
 | `CarboPillChip` | Chip de filtro/seleção com borda `1dp` e destaque no acento esmeralda. |
 | `ShimmerBox` / `AnalysisSkeletonPanel` | Estados de carregamento com brilho deslizante proporcional ao layout. |
 | `EditorialEmptyState` | Estado vazio editorial alinhado à esquerda com orientação concreta. |
+| `RapidInsulinEstimateCard` | Cartão compartilhado de estimativa de insulina rápida com fórmula e aviso de segurança (Foto, Pratos e Gramas). |
+| `SaveMealToFeedDialog` | Diálogo padronizado para salvar refeições no Feed Particular de 90 dias. |
+| `rememberHealthRatingVisuals` | Mapeia `MealHealthRating` para ícones vetoriais Material Outlined e cores semânticas (sem emojis). |
 
 ---
 
 ## 6. Navegação e Padrões por Tela
 
-- **Navegação raiz (`MainActivity.kt`):** `FloatingNavigationDock` (cápsula flutuante sobre `navigationBarsPadding()`) conectando as 3 abas (`Foto`, `Pratos`, `Gramas`) com `AnimatedContent`.
-- **Foto (`HomeScreen.kt`):** `PlateViewfinderStage` com retículas ópticas nos cantos, botões assimétricos (`Galeria` + `Analisar prato`), skeleton shimmer durante a requisição e decomposição de alimentos com barra proporcional de carboidratos.
-- **Meus Pratos (`PlatesScreen.kt`):** banner destacado para refeição ativa do dia, modelos salvos com ações compactas (`Repetir hoje`, editar, excluir), steppers circulares `−`/`+` e construtor de itens com `CarboSegmentedControl` (`Base TACO` / `Outro alimento`).
-- **Por Gramas (`CalculatorScreen.kt`):** alternância deslizante entre estimativa por peso total e montagem por alimento, leitura animada e barras proporcionais de carboidratos por item.
-- **Configurações (`SettingsScreen.kt`):** cartão de credenciais BYOK com indicador visual de chave ativa, chips de provedor, formulário `LabeledFieldBlock` e seção de diagnóstico do backend Rust (`GET /health`) com endpoint em monoespaçado.
+- **Navegação raiz (`MainActivity.kt`):** `FloatingNavigationDock` (cápsula flutuante sobre `navigationBarsPadding()`) conectando as 4 abas (`Foto`, `Feed`, `Pratos`, `Gramas`) com `AnimatedContent`.
+- **Foto (`HomeScreen.kt`):** banner antecipado caso falte chave BYOK, `PlateViewfinderStage` com retículas ópticas nos cantos, bloco expansível de peso/observações para manter o CTA principal na primeira dobra, skeleton shimmer, decomposição editável dos alimentos, avaliação nutricional com ícone vetorial, insulina rápida e salvamento no Feed.
+- **Feed (`FeedScreen.kt`):** diário particular leve (apenas dados JSON por até 90 dias, sem fotos), resumo de período (`7 dias` / `30 dias` / `90 dias`), filtros por qualidade nutricional, agrupamento por dia e edição/exclusão com confirmação.
+- **Meus Pratos (`PlatesScreen.kt`):** banner destacado para refeição ativa do dia, modelos salvos com confirmação antes de excluir, steppers circulares `−`/`+`, estimativa de insulina rápida, salvamento no Feed e construtor de itens com `CarboSegmentedControl` (`Base TACO` / `Outro alimento`).
+- **Por Gramas (`CalculatorScreen.kt`):** alternância deslizante entre estimativa por peso total e montagem por alimento (com busca TACO insensível a acentos), leitura animada, insulina rápida e salvamento no Feed.
+- **Configurações (`SettingsScreen.kt`):** seletor de tema (`Sistema` / `Claro` / `Escuro`), fator de sensibilidade de insulina rápida com diálogo obrigatório de segurança, credenciais BYOK cifradas via Android Keystore com chips rápidos de modelos (`gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-4-neon`) e teste direto de conexão com a API selecionada.

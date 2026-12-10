@@ -5,6 +5,8 @@ import com.IgorKoga.carboviewer.data.model.BrazilianFoodItem
 import com.IgorKoga.carboviewer.data.model.MealCompositionPreset
 import com.IgorKoga.carboviewer.data.model.MealItemEntry
 import kotlinx.serialization.json.Json
+import java.text.Normalizer
+import java.util.Locale
 
 /**
  * Carrega a base brasileira de alimentos (`assets/taco_foods.json`) e realiza
@@ -19,18 +21,23 @@ class BrazilianFoodRepository(
     )
 
     private val cachedFoods: List<BrazilianFoodItem> by lazy { foodsLoader() }
+    private val sortedFoods: List<BrazilianFoodItem> by lazy {
+        cachedFoods.sortedBy { normalizeForSearch(it.name) }
+    }
 
     /** Retorna todos os alimentos da base TACO/TBCA ordenados alfabeticamente. */
-    fun getAllFoods(): List<BrazilianFoodItem> =
-        cachedFoods.sortedBy { it.name }
+    fun getAllFoods(): List<BrazilianFoodItem> = sortedFoods
 
-    /** Filtra alimentos pelo nome ou categoria (ignorando acentos comuns e maiúsculas). */
+    /**
+     * Filtra alimentos pelo nome ou categoria, ignorando acentos, cedilha e maiúsculas
+     * (ex: buscar "feijao", "pao" ou "acai" encontra "Feijão", "Pão" e "Açaí").
+     */
     fun searchFoods(query: String): List<BrazilianFoodItem> {
-        val normalizedQuery = query.trim()
-        if (normalizedQuery.isEmpty()) return getAllFoods()
-        return getAllFoods().filter { item ->
-            item.name.contains(normalizedQuery, ignoreCase = true) ||
-                item.category.contains(normalizedQuery, ignoreCase = true)
+        val normalizedQuery = normalizeForSearch(query)
+        if (normalizedQuery.isEmpty()) return sortedFoods
+        return sortedFoods.filter { item ->
+            normalizeForSearch(item.name).contains(normalizedQuery) ||
+                normalizeForSearch(item.category).contains(normalizedQuery)
         }
     }
 
@@ -55,6 +62,12 @@ class BrazilianFoodRepository(
 
     private companion object {
         val json = Json { ignoreUnknownKeys = true }
+        val DIACRITICS_REGEX = Regex("\\p{Mn}+")
+
+        fun normalizeForSearch(text: String): String =
+            Normalizer.normalize(text.trim(), Normalizer.Form.NFD)
+                .replace(DIACRITICS_REGEX, "")
+                .lowercase(Locale.ROOT)
 
         fun loadFromAssets(context: Context): List<BrazilianFoodItem> {
             val rawJson = context.assets.open("taco_foods.json").bufferedReader().use {

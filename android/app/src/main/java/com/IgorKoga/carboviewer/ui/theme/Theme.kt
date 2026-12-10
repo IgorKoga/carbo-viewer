@@ -25,6 +25,9 @@ data class CarboExtendedColors(
     val hairlineBorder: Color,
     val innerGlassHighlight: Color,
     val dockSurface: Color,
+    val warning: Color,
+    val warningContainer: Color,
+    val onWarningContainer: Color,
     val isDark: Boolean
 )
 
@@ -35,6 +38,9 @@ val LocalCarboColors = staticCompositionLocalOf {
         hairlineBorder = ZincLightHairline,
         innerGlassHighlight = GlassHighlightLight,
         dockSurface = ZincLightSurface.copy(alpha = 0.94f),
+        warning = AmberLightWarning,
+        warningContainer = AmberLightWarningContainer,
+        onWarningContainer = AmberLightOnWarningContainer,
         isDark = false
     )
 }
@@ -109,6 +115,9 @@ private val LightExtendedColors = CarboExtendedColors(
     hairlineBorder = ZincLightHairline,
     innerGlassHighlight = GlassHighlightLight,
     dockSurface = ZincLightSurface.copy(alpha = 0.94f),
+    warning = AmberLightWarning,
+    warningContainer = AmberLightWarningContainer,
+    onWarningContainer = AmberLightOnWarningContainer,
     isDark = false
 )
 
@@ -118,6 +127,9 @@ private val DarkExtendedColors = CarboExtendedColors(
     hairlineBorder = ZincDarkHairline,
     innerGlassHighlight = GlassHighlightDark,
     dockSurface = ZincDarkSurface.copy(alpha = 0.94f),
+    warning = AmberDarkWarning,
+    warningContainer = AmberDarkWarningContainer,
+    onWarningContainer = AmberDarkOnWarningContainer,
     isDark = true
 )
 

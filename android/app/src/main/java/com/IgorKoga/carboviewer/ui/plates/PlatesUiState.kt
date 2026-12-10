@@ -2,6 +2,7 @@ package com.IgorKoga.carboviewer.ui.plates
 
 import com.IgorKoga.carboviewer.data.model.BrazilianFoodItem
 import com.IgorKoga.carboviewer.data.model.DailyMealSession
+import com.IgorKoga.carboviewer.data.model.InsulinSettings
 import com.IgorKoga.carboviewer.data.model.PlateCalculationResult
 import com.IgorKoga.carboviewer.data.model.PlateFoodItem
 import com.IgorKoga.carboviewer.data.model.PlateItemMeasureMode
@@ -107,6 +108,11 @@ data class PlatesUiState(
     val dailySession: DailyMealSession? = null,
     val dailySessionTotalWeightInput: String = "",
     val itemDraft: ItemDraftState = ItemDraftState(),
+    val insulinSettings: InsulinSettings = InsulinSettings(),
+    val pendingDeletePlate: SavedPlate? = null,
+    val isSaveToFeedDialogOpen: Boolean = false,
+    val feedTitleInput: String = "",
+    val isSavingToFeed: Boolean = false,
     val feedbackMessage: String? = null
 ) {
     val dailyCalculation: PlateCalculationResult?

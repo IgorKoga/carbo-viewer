@@ -7,30 +7,45 @@ enum class AiProvider(
     val id: String,
     val displayName: String,
     val defaultModel: String,
+    val suggestedModels: List<String>,
     val apiKeyHint: String
 ) {
     GEMINI(
         id = "gemini",
         displayName = "Google Gemini",
         defaultModel = "gemini-4-hydrogen",
+        suggestedModels = listOf(
+            "gemini-4-hydrogen",
+            "gemini-4-carbon",
+            "gemini-4-neon"
+        ),
         apiKeyHint = "Ex: AIzaSy..."
     ),
     OPENAI(
         id = "openai",
         displayName = "OpenAI",
         defaultModel = "gpt-4o-mini",
+        suggestedModels = listOf(
+            "gpt-4o-mini",
+            "gpt-4o"
+        ),
         apiKeyHint = "Ex: sk-proj-..."
     ),
     ANTHROPIC(
         id = "anthropic",
         displayName = "Anthropic Claude",
         defaultModel = "claude-sonnet-4-5",
+        suggestedModels = listOf(
+            "claude-sonnet-4-5",
+            "claude-haiku-4-5"
+        ),
         apiKeyHint = "Ex: sk-ant-..."
     ),
     CUSTOM(
         id = "custom",
         displayName = "Outro / Custom",
         defaultModel = "",
+        suggestedModels = emptyList(),
         apiKeyHint = "Cole sua chave de API"
     );
 

@@ -19,11 +19,41 @@ data class HomeUiState(
     /** Peso aproximado opcional da refeição em gramas informado pelo usuário (ex: "400"). */
     val mealWeightInput: String = "",
 
+    /**
+     * Observação opcional do usuário sobre o prato fotografado
+     * (ex: ingredientes encobertos, bebidas ou acompanhamentos consumidos junto).
+     */
+    val mealObservationInput: String = "",
+
+    /** Indica se há uma chave de API configurada para exibir aviso antecipado se faltar. */
+    val hasConfiguredApiKey: Boolean = true,
+
     /** Estado atual da análise de carboidratos (parado, carregando, sucesso ou erro). */
     val analysisState: AnalysisResultState = AnalysisResultState.Idle,
 
     /** Configuração opcional do fator de sensibilidade de insulina rápida (ativa somente se configurada). */
-    val insulinSettings: InsulinSettings = InsulinSettings()
+    val insulinSettings: InsulinSettings = InsulinSettings(),
+
+    /** Índice do alimento identificado pela IA atualmente em edição manual (null se fechado). */
+    val editingFoodIndex: Int? = null,
+    val editFoodNameInput: String = "",
+    val editFoodPortionInput: String = "",
+    val editFoodCarbsInput: String = "",
+
+    /** Controla a abertura do diálogo rápido para salvar a refeição analisada no Feed Particular. */
+    val isSaveToFeedDialogOpen: Boolean = false,
+
+    /** Título editável da refeição ao salvar no Feed Particular (ex: "Almoço"). */
+    val feedTitleInput: String = "",
+
+    /** Indica que a gravação no feed está em andamento. */
+    val isSavingToFeed: Boolean = false,
+
+    /** Indica que a análise atual já foi salva no Feed Particular. */
+    val isSavedToFeed: Boolean = false,
+
+    /** Eventual mensagem de erro ao tentar salvar no Feed Particular. */
+    val feedSaveError: String? = null
 )
 
 /**

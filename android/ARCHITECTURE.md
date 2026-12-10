@@ -17,43 +17,51 @@ app/src/main/
 │   ├── values/                          -> Paleta XML e tema de abertura Light (windowBackground)
 │   └── values-night/                    -> Tema de abertura Dark (windowBackground grafite fosco)
 └── java/com/IgorKoga/carboviewer/
-    ├── MainActivity.kt                  -> Navegação por Floating Pill Dock (Foto / Pratos / Gramas), Tema e Configurações
+    ├── MainActivity.kt                  -> Navegação por Floating Pill Dock (Foto / Feed / Pratos / Gramas), Tema e Configurações
     ├── data/
     │   ├── local/
-    │   │   ├── AiSettingsStorage.kt     -> Salva provedor, modelo, URL customizada e chave de API no aparelho
+    │   │   ├── AiSettingsStorage.kt     -> Salva provedor, modelo, URL customizada e chave de API cifrada via Android Keystore
+    │   │   ├── InsulinSettingsStorage.kt -> Salva preferência e fator de sensibilidade de insulina rápida
+    │   │   ├── MealFeedStorage.kt       -> Salva o Feed Particular de refeições (dados JSON, retenção de 90 dias)
     │   │   ├── SavedPlatesStorage.kt    -> Salva pratos cadastrados e refeição do dia no aparelho
     │   │   └── ThemeSettingsStorage.kt  -> Salva preferência de tema (Sistema / Claro / Escuro)
     │   ├── model/
-    │   │   ├── AiProviderConfig.kt      -> Enum de provedores (Gemini, OpenAI, Claude, Custom) e AiSettings
+    │   │   ├── AiProviderConfig.kt      -> Enum de provedores (Gemini, OpenAI, Claude, Custom), sugestões de modelos e AiSettings
     │   │   ├── BrazilianFoodModels.kt   -> Modelos da base TACO, medidas caseiras e perfis de refeição
-    │   │   ├── CarboAnalysisModels.kt   -> Classes Kotlin que espelham o JSON estruturado retornado pela IA
+    │   │   ├── CarboAnalysisModels.kt   -> Classes Kotlin que espelham o JSON estruturado retornado pela IA (com edição manual)
+    │   │   ├── InsulinSettings.kt       -> Fator de sensibilidade e cálculo de insulina rápida
+    │   │   ├── MealFeedModels.kt        -> Modelos, filtros, resumo e retenção de 90 dias do Feed Particular
     │   │   ├── SavedPlateModels.kt      -> Modelos de pratos salvos e motor PlateNutritionCalculator
     │   │   └── ThemeMode.kt             -> Enum ThemeMode (SYSTEM, LIGHT, DARK)
     │   ├── network/
     │   │   └── DirectAiAnalyzer.kt      -> Cliente HTTP direto (OkHttp) para Gemini, OpenAI, Anthropic e Custom
     │   └── repository/
-    │       ├── BrazilianFoodRepository.kt -> Busca alimentos TACO e estima carboidratos por gramas (offline)
-    │       └── CarboRepository.kt       -> Otimiza a foto no dispositivo e chama a API de IA via DirectAiAnalyzer
+    │       ├── BrazilianFoodRepository.kt -> Busca alimentos TACO sem acento e estima carboidratos por gramas (offline)
+    │       └── CarboRepository.kt       -> Corrige EXIF, reduz a foto (inSampleSize + 1280px), limpa cache e chama a IA / Feed
     └── ui/
         ├── theme/                       -> Paleta Mineral Zinc + Esmeralda Botânico, Outfit + JetBrains Mono, Shapes e Theme
         ├── components/
-        │   └── CarboComponents.kt       -> Biblioteca compartilhada de UI (headers, painéis, inputs, shimmer, métricas)
+        │   └── CarboComponents.kt       -> Biblioteca compartilhada (headers, painéis, inputs, shimmer, insulina, Feed dialog)
         ├── calculator/
-        │   ├── CalculatorUiState.kt     -> Estado da calculadora offline por gramas (TACO)
-        │   ├── CalculatorViewModel.kt   -> Calcula carboidratos pelo peso total ou por item
+        │   ├── CalculatorUiState.kt     -> Estado da calculadora offline por gramas (TACO), insulina e salvar no Feed
+        │   ├── CalculatorViewModel.kt   -> Calcula carboidratos pelo peso total ou por item e salva no Feed
         │   └── CalculatorScreen.kt      -> Aba "Gramas"
+        ├── feed/
+        │   ├── FeedUiState.kt           -> Estado do Feed Particular (filtros de período e qualidade nutricional)
+        │   ├── FeedViewModel.kt         -> Agrupamento diário, resumo de período, edição e exclusão
+        │   └── FeedScreen.kt            -> Aba "Feed"
         ├── home/
-        │   ├── HomeUiState.kt           -> Define os estados da tela principal (foto, peso e análise)
-        │   ├── HomeViewModel.kt         -> Coordena foto, peso aproximado e envio direto para análise
-        │   └── HomeScreen.kt            -> Aba "Foto" com visor óptico, câmera, galeria e skeleton shimmer
+        │   ├── HomeUiState.kt           -> Define os estados da tela principal (foto, detalhes opcionais, análise e edição manual)
+        │   ├── HomeViewModel.kt         -> Coordena foto, análise direta, ajuste manual de itens e envio ao Feed
+        │   └── HomeScreen.kt            -> Aba "Foto" com visor óptico, câmera, galeria, skeleton shimmer e edição manual
         ├── plates/
-        │   ├── PlatesUiState.kt         -> Estado da lista, editor de prato e refeição do dia
-        │   ├── PlatesViewModel.kt       -> CRUD de pratos salvos e repetição diária editável
+        │   ├── PlatesUiState.kt         -> Estado da lista, editor de prato, refeição do dia, insulina e confirmação de exclusão
+        │   ├── PlatesViewModel.kt       -> CRUD de pratos salvos, repetição diária editável e registro no Feed
         │   └── PlatesScreen.kt          -> Aba "Pratos" (pratos salvos e repetição diária)
         └── settings/
-            ├── SettingsUiState.kt       -> Estado da tela de Configurações e teste direto de conexão
-            ├── SettingsViewModel.kt     -> Salva credenciais e valida conexão direto com o provedor
-            └── SettingsScreen.kt        -> Seção de Aparência (tema), IA/BYOK e diagnóstico direto
+            ├── SettingsUiState.kt       -> Estado da tela de Configurações, insulina e teste direto de conexão
+            ├── SettingsViewModel.kt     -> Salva credenciais, fator de insulina e valida conexão direto com o provedor
+            └── SettingsScreen.kt        -> Aparência (tema), Insulina rápida, IA/BYOK com chips de modelos e diagnóstico direto
 ```
 
 ---
@@ -71,8 +79,9 @@ O projeto segue o padrão oficial do Android (**MVVM com Unidirectional Data Flo
    - `HomeViewModel.onImageSelected(uri)` atualiza o `HomeUiState`.
 3. **Análise direta no celular (`CarboRepository` + `DirectAiAnalyzer`):**
    - `HomeViewModel.analyzeSelectedImage()` muda `analysisState` para `Loading`.
-   - `CarboRepository` (em `Dispatchers.IO`) lê a imagem, redimensiona para no máximo `1280px` e comprime em JPEG.
+   - `CarboRepository` (em `Dispatchers.IO`) lê a orientação EXIF, decodifica a imagem com `inSampleSize` para evitar picos de RAM, corrige a rotação, redimensiona para no máximo `1280px` e comprime em JPEG.
    - `DirectAiAnalyzer` envia a imagem em Base64 + prompt nutricional (com JSON Schema no Gemini ou `json_object` na OpenAI) diretamente via HTTPS para o provedor escolhido, usando apenas cabeçalhos seguros (`x-goog-api-key`, `Authorization: Bearer`, `x-api-key`).
+   - A chave de API fica cifrada localmente com AES-256-GCM via Android Keystore e excluída do Auto Backup (`backup_rules.xml` e `data_extraction_rules.xml`).
 4. **Atualização reativa da UI:**
    - O resultado (`Success` ou `Error`) volta para o `HomeViewModel`, que atualiza o `StateFlow`.
    - `HomeScreen` observa o estado via `collectAsState()` e exibe a decomposição dos alimentos.

@@ -2,18 +2,23 @@ package com.IgorKoga.carboviewer.ui.plates
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.IgorKoga.carboviewer.data.local.SavedPlatesStorage
 import com.IgorKoga.carboviewer.data.model.BrazilianFoodItem
 import com.IgorKoga.carboviewer.data.model.DailyMealSession
+import com.IgorKoga.carboviewer.data.model.DetectedFood
+import com.IgorKoga.carboviewer.data.model.MealFeedAnalytics
 import com.IgorKoga.carboviewer.data.model.PlateFoodItem
 import com.IgorKoga.carboviewer.data.model.PlateItemMeasureMode
 import com.IgorKoga.carboviewer.data.model.PlateNutritionCalculator
 import com.IgorKoga.carboviewer.data.model.SavedPlate
 import com.IgorKoga.carboviewer.data.repository.BrazilianFoodRepository
+import com.IgorKoga.carboviewer.data.repository.CarboRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.UUID
 
@@ -25,9 +30,18 @@ class PlatesViewModel(application: Application) : AndroidViewModel(application) 
 
     private val foodRepository = BrazilianFoodRepository(context = application.applicationContext)
     private val platesStorage = SavedPlatesStorage(context = application.applicationContext)
+    private val carboRepository = CarboRepository(context = application.applicationContext)
 
     private val _uiState = MutableStateFlow(createInitialState())
     val uiState: StateFlow<PlatesUiState> = _uiState.asStateFlow()
+
+    /** Atualiza o fator de insulina rápida quando o usuário volta das Configurações. */
+    fun refreshInsulinSettings() {
+        val latest = carboRepository.loadInsulinSettings()
+        _uiState.update { current ->
+            if (current.insulinSettings == latest) current else current.copy(insulinSettings = latest)
+        }
+    }
 
     private fun createInitialState(): PlatesUiState {
         val savedPlates = platesStorage.loadPlates().map { plate ->
@@ -42,7 +56,8 @@ class PlatesViewModel(application: Application) : AndroidViewModel(application) 
             savedPlates = savedPlates,
             dailySession = activeSession,
             dailySessionTotalWeightInput = formatWeightInput(activeSession?.targetTotalWeightGrams),
-            itemDraft = createInitialDraft()
+            itemDraft = createInitialDraft(),
+            insulinSettings = carboRepository.loadInsulinSettings()
         )
     }
 
@@ -131,14 +146,93 @@ class PlatesViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun deleteSavedPlate(plateId: String) {
+    fun requestDeletePlate(plateId: String) {
+        val target = _uiState.value.savedPlates.firstOrNull { it.plate.id == plateId }?.plate ?: return
+        _uiState.update { it.copy(pendingDeletePlate = target) }
+    }
+
+    fun dismissDeletePlateDialog() {
+        _uiState.update { it.copy(pendingDeletePlate = null) }
+    }
+
+    fun confirmDeleteSavedPlate() {
+        val target = _uiState.value.pendingDeletePlate ?: return
         _uiState.update { current ->
-            val updated = current.savedPlates.filterNot { it.plate.id == plateId }
+            val updated = current.savedPlates.filterNot { it.plate.id == target.id }
             platesStorage.savePlates(updated.map { it.plate })
             current.copy(
                 savedPlates = updated,
-                feedbackMessage = "Prato removido dos salvos."
+                pendingDeletePlate = null,
+                feedbackMessage = "Prato \"${target.name}\" removido dos salvos."
             )
+        }
+    }
+
+    // --- Salvar Refeição de Hoje no Feed Particular ---
+
+    fun openSaveDailyToFeedDialog() {
+        val current = _uiState.value
+        val session = current.dailySession ?: return
+        if (current.isSavingToFeed) return
+        _uiState.update {
+            it.copy(
+                isSaveToFeedDialogOpen = true,
+                feedTitleInput = session.plateName.ifBlank { MealFeedAnalytics.suggestMealTitle() }
+            )
+        }
+    }
+
+    fun onFeedTitleChange(value: String) {
+        _uiState.update { it.copy(feedTitleInput = value.take(60)) }
+    }
+
+    fun dismissSaveToFeedDialog() {
+        if (_uiState.value.isSavingToFeed) return
+        _uiState.update { it.copy(isSaveToFeedDialogOpen = false) }
+    }
+
+    fun confirmSaveDailyToFeed() {
+        val current = _uiState.value
+        val calc = current.dailyCalculation ?: return
+        if (current.isSavingToFeed || calc.resolvedItems.isEmpty()) return
+
+        val foods = calc.resolvedItems.map { resolved ->
+            DetectedFood(
+                name = resolved.item.name,
+                estimatedPortion = String.format(Locale.getDefault(), "%.0fg", resolved.resolvedGrams),
+                carbsGrams = resolved.carbsGrams
+            )
+        }
+        val insulinUnits = current.insulinSettings.calculateRapidInsulinUnits(calc.totalCarbsGrams)
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSavingToFeed = true) }
+            carboRepository.saveManualMealToFeed(
+                title = current.feedTitleInput,
+                totalCarbsGrams = calc.totalCarbsGrams,
+                mealWeightGrams = calc.totalGrams,
+                foods = foods,
+                userObservation = "Registrado a partir da aba Meus Pratos.",
+                estimatedInsulinUnits = insulinUnits
+            )
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            isSavingToFeed = false,
+                            isSaveToFeedDialogOpen = false,
+                            feedbackMessage = "Refeição registrada no Feed Particular."
+                        )
+                    }
+                }
+                .onFailure {
+                    _uiState.update {
+                        it.copy(
+                            isSavingToFeed = false,
+                            isSaveToFeedDialogOpen = false,
+                            feedbackMessage = "Não foi possível salvar no feed."
+                        )
+                    }
+                }
         }
     }
 

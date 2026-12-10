@@ -7,12 +7,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -37,22 +37,31 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.BookmarkAdded
 import androidx.compose.material.icons.outlined.CenterFocusWeak
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Scale
 import androidx.compose.material.icons.outlined.Troubleshoot
-import androidx.compose.material.icons.outlined.Vaccines
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -71,6 +80,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -80,6 +90,7 @@ import coil3.compose.AsyncImage
 import com.IgorKoga.carboviewer.data.model.CarboAnalysisResponse
 import com.IgorKoga.carboviewer.data.model.DetectedFood
 import com.IgorKoga.carboviewer.data.model.InsulinSettings
+import com.IgorKoga.carboviewer.data.model.MealHealthRating
 import com.IgorKoga.carboviewer.ui.components.AnalysisSkeletonPanel
 import com.IgorKoga.carboviewer.ui.components.AnimatedCarbMetric
 import com.IgorKoga.carboviewer.ui.components.CarboPanel
@@ -87,8 +98,11 @@ import com.IgorKoga.carboviewer.ui.components.EditorialScreenHeader
 import com.IgorKoga.carboviewer.ui.components.HairlineSectionHeader
 import com.IgorKoga.carboviewer.ui.components.LabeledFieldBlock
 import com.IgorKoga.carboviewer.ui.components.MonoStatusBadge
+import com.IgorKoga.carboviewer.ui.components.RapidInsulinEstimateCard
+import com.IgorKoga.carboviewer.ui.components.SaveMealToFeedDialog
 import com.IgorKoga.carboviewer.ui.components.TactilePrimaryButton
 import com.IgorKoga.carboviewer.ui.components.TactileSecondaryButton
+import com.IgorKoga.carboviewer.ui.components.rememberHealthRatingVisuals
 import com.IgorKoga.carboviewer.ui.components.tactilePress
 import com.IgorKoga.carboviewer.ui.theme.BrandObsidian
 import com.IgorKoga.carboviewer.ui.theme.CarboMonoStyles
@@ -103,15 +117,16 @@ import java.util.Locale
 @Composable
 fun HomeScreen(
     onOpenSettingsClick: () -> Unit,
+    onOpenFeedClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
 
-    // Atualiza o fator de insulina sempre que o usuário volta das Configurações
+    // Atualiza chave configurada e fator de insulina sempre que o usuário volta das Configurações
     LaunchedEffect(Unit) {
-        viewModel.refreshInsulinSettings()
+        viewModel.refreshLocalPreferences()
     }
 
     var pendingCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
@@ -135,6 +150,7 @@ fun HomeScreen(
     HomeScreenContent(
         uiState = uiState,
         onOpenSettingsClick = onOpenSettingsClick,
+        onOpenFeedClick = onOpenFeedClick,
         onTakePhotoClick = {
             try {
                 val photoUri = createTempPlateImageUri(context)
@@ -155,6 +171,18 @@ fun HomeScreen(
         },
         onAnalyzeClick = viewModel::analyzeSelectedImage,
         onMealWeightChange = viewModel::onMealWeightChange,
+        onMealObservationChange = viewModel::onMealObservationChange,
+        onEditDetectedFoodClick = viewModel::startEditingDetectedFood,
+        onEditFoodNameChange = viewModel::onEditFoodNameChange,
+        onEditFoodPortionChange = viewModel::onEditFoodPortionChange,
+        onEditFoodCarbsChange = viewModel::onEditFoodCarbsChange,
+        onDismissEditFoodDialog = viewModel::dismissEditFoodDialog,
+        onConfirmEditFood = viewModel::confirmEditDetectedFood,
+        onRemoveDetectedFoodClick = viewModel::removeDetectedFood,
+        onSaveToFeedClick = viewModel::openSaveToFeedDialog,
+        onFeedTitleInputChange = viewModel::onFeedTitleInputChange,
+        onDismissSaveToFeedDialog = viewModel::dismissSaveToFeedDialog,
+        onConfirmSaveToFeed = viewModel::confirmSaveToFeed,
         onClearClick = viewModel::clearSelection,
         modifier = modifier
     )
@@ -167,21 +195,36 @@ fun HomeScreen(
 fun HomeScreenContent(
     uiState: HomeUiState,
     onOpenSettingsClick: () -> Unit,
+    onOpenFeedClick: () -> Unit,
     onTakePhotoClick: () -> Unit,
     onPickImageClick: () -> Unit,
     onAnalyzeClick: () -> Unit,
     onMealWeightChange: (String) -> Unit,
+    onMealObservationChange: (String) -> Unit,
+    onEditDetectedFoodClick: (Int) -> Unit = {},
+    onEditFoodNameChange: (String) -> Unit = {},
+    onEditFoodPortionChange: (String) -> Unit = {},
+    onEditFoodCarbsChange: (String) -> Unit = {},
+    onDismissEditFoodDialog: () -> Unit = {},
+    onConfirmEditFood: () -> Unit = {},
+    onRemoveDetectedFoodClick: (Int) -> Unit = {},
+    onSaveToFeedClick: () -> Unit,
+    onFeedTitleInputChange: (String) -> Unit,
+    onDismissSaveToFeedDialog: () -> Unit,
+    onConfirmSaveToFeed: () -> Unit,
     onClearClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isLoading = uiState.analysisState is AnalysisResultState.Loading
+    val hasOptionalDetails = uiState.mealWeightInput.isNotBlank() || uiState.mealObservationInput.isNotBlank()
+    var optionalDetailsExpanded by rememberSaveable { mutableStateOf(hasOptionalDetails) }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         EditorialScreenHeader(
             eyebrow = "CarboViewer",
@@ -192,6 +235,13 @@ fun HomeScreenContent(
             settingsEnabled = !isLoading
         )
 
+        if (!uiState.hasConfiguredApiKey) {
+            MissingApiKeyBanner(
+                onConfigureClick = onOpenSettingsClick,
+                enabled = !isLoading
+            )
+        }
+
         PlateViewfinderStage(
             selectedImageUri = uiState.selectedImageUri,
             onTakePhotoClick = onTakePhotoClick,
@@ -199,33 +249,15 @@ fun HomeScreenContent(
             enabled = !isLoading
         )
 
-        LabeledFieldBlock(
-            label = "Peso aproximado do prato (opcional)",
-            value = uiState.mealWeightInput,
-            onValueChange = onMealWeightChange,
-            placeholder = "Ex: 400",
-            helperText = "O peso total calibra a estimativa visual das porções no backend.",
-            enabled = !isLoading,
-            suffixText = "g",
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Outlined.Scale,
-                    contentDescription = null,
-                    modifier = Modifier.size(19.dp)
-                )
-            },
-            trailingIcon = {
-                if (uiState.mealWeightInput.isNotEmpty() && !isLoading) {
-                    IconButton(onClick = { onMealWeightChange("") }) {
-                        Icon(
-                            imageVector = Icons.Outlined.Clear,
-                            contentDescription = "Limpar peso",
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            }
+        // Bloco expansível discreto para manter o botão "Analisar prato" visível na primeira dobra
+        OptionalMealDetailsSection(
+            expanded = optionalDetailsExpanded,
+            onToggleExpanded = { optionalDetailsExpanded = !optionalDetailsExpanded },
+            mealWeightInput = uiState.mealWeightInput,
+            mealObservationInput = uiState.mealObservationInput,
+            onMealWeightChange = onMealWeightChange,
+            onMealObservationChange = onMealObservationChange,
+            enabled = !isLoading
         )
 
         // Barra de ações assimétrica: ação secundária compacta + CTA principal dominante
@@ -264,16 +296,252 @@ fun HomeScreenContent(
 
         AnalysisResultSection(
             analysisState = uiState.analysisState,
-            insulinSettings = uiState.insulinSettings
+            insulinSettings = uiState.insulinSettings,
+            isSavingToFeed = uiState.isSavingToFeed,
+            isSavedToFeed = uiState.isSavedToFeed,
+            feedSaveError = uiState.feedSaveError,
+            onEditFoodClick = onEditDetectedFoodClick,
+            onRemoveFoodClick = onRemoveDetectedFoodClick,
+            onSaveToFeedClick = onSaveToFeedClick,
+            onOpenFeedClick = onOpenFeedClick
         )
 
         Spacer(modifier = Modifier.height(8.dp))
+    }
+
+    if (uiState.editingFoodIndex != null) {
+        EditDetectedFoodDialog(
+            nameInput = uiState.editFoodNameInput,
+            portionInput = uiState.editFoodPortionInput,
+            carbsInput = uiState.editFoodCarbsInput,
+            onNameChange = onEditFoodNameChange,
+            onPortionChange = onEditFoodPortionChange,
+            onCarbsChange = onEditFoodCarbsChange,
+            onDismiss = onDismissEditFoodDialog,
+            onConfirm = onConfirmEditFood
+        )
+    }
+
+    if (uiState.isSaveToFeedDialogOpen) {
+        SaveMealToFeedDialog(
+            titleInput = uiState.feedTitleInput,
+            onTitleChange = onFeedTitleInputChange,
+            isSaving = uiState.isSavingToFeed,
+            onDismiss = onDismissSaveToFeedDialog,
+            onConfirm = onConfirmSaveToFeed,
+            description = "Somente os dados da refeição (carboidratos, classificação, alimentos e observações) ficam salvos localmente por até 90 dias, sem guardar a foto."
+        )
+    }
+}
+
+@Composable
+private fun MissingApiKeyBanner(
+    onConfigureClick: () -> Unit,
+    enabled: Boolean
+) {
+    val carboColors = CarboTheme.colors
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = carboColors.warningContainer,
+        border = BorderStroke(1.dp, carboColors.warning.copy(alpha = 0.35f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Key,
+                contentDescription = null,
+                tint = carboColors.warning,
+                modifier = Modifier.size(19.dp)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "Chave de IA não configurada",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = carboColors.onWarningContainer
+                )
+                Text(
+                    text = "Configure sua chave Gemini, OpenAI ou Claude para analisar fotos.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = carboColors.onWarningContainer
+                )
+            }
+            TextButton(
+                onClick = onConfigureClick,
+                enabled = enabled
+            ) {
+                Text(
+                    text = "Configurar",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = carboColors.warning
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OptionalMealDetailsSection(
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    mealWeightInput: String,
+    mealObservationInput: String,
+    onMealWeightChange: (String) -> Unit,
+    onMealObservationChange: (String) -> Unit,
+    enabled: Boolean
+) {
+    val carboColors = CarboTheme.colors
+    val activeSummary = remember(mealWeightInput, mealObservationInput) {
+        buildList {
+            if (mealWeightInput.isNotBlank()) add("${mealWeightInput}g")
+            if (mealObservationInput.isNotBlank()) add("com observação")
+        }.joinToString(" · ")
+    }
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = carboColors.panelSurface,
+        border = BorderStroke(1.dp, carboColors.hairlineBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = enabled, onClick = onToggleExpanded)
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Tune,
+                        contentDescription = null,
+                        tint = if (activeSummary.isNotEmpty()) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = "Peso e observações (opcional)",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (activeSummary.isNotEmpty()) {
+                            Text(
+                                text = activeSummary,
+                                style = CarboMonoStyles.metricSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    contentDescription = if (expanded) "Recolher detalhes opcionais" else "Expandir detalhes opcionais",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    HorizontalDivider(thickness = 1.dp, color = carboColors.hairlineBorder)
+
+                    LabeledFieldBlock(
+                        label = "Peso aproximado do prato",
+                        value = mealWeightInput,
+                        onValueChange = onMealWeightChange,
+                        placeholder = "Ex: 400",
+                        helperText = "Calibra a estimativa visual das porções na análise.",
+                        enabled = enabled,
+                        suffixText = "g",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Scale,
+                                contentDescription = null,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        },
+                        trailingIcon = {
+                            if (mealWeightInput.isNotEmpty() && enabled) {
+                                IconButton(onClick = { onMealWeightChange("") }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Clear,
+                                        contentDescription = "Limpar peso",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    )
+
+                    LabeledFieldBlock(
+                        label = "Observações do prato",
+                        value = mealObservationInput,
+                        onValueChange = onMealObservationChange,
+                        placeholder = "Ex: feijão sob a farofa, 1 copo de suco",
+                        helperText = "Informe ingredientes encobertos, bebidas ou acompanhamentos para incluir no cálculo.",
+                        enabled = enabled,
+                        singleLine = false,
+                        minLines = 2,
+                        maxLines = 4,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            keyboardType = KeyboardType.Text
+                        ),
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.EditNote,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        },
+                        trailingIcon = {
+                            if (mealObservationInput.isNotEmpty() && enabled) {
+                                IconButton(onClick = { onMealObservationChange("") }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Clear,
+                                        contentDescription = "Limpar observação",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    )
+                }
+            }
+        }
     }
 }
 
 /**
  * Palco óptico do prato com retículas de enquadramento nos cantos.
- * Alinhamento assimétrico editorial no estado vazio e visualização full-bleed quando há imagem.
  */
 @Composable
 private fun PlateViewfinderStage(
@@ -289,7 +557,7 @@ private fun PlateViewfinderStage(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(256.dp),
+            .height(242.dp),
         shape = stageShape,
         color = carboColors.panelSurface,
         border = BorderStroke(1.dp, carboColors.hairlineBorder)
@@ -305,7 +573,6 @@ private fun PlateViewfinderStage(
                         .clip(stageShape)
                 )
 
-                // Degradê discreto superior e inferior para leitura legível dos controles sobre a foto
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -320,7 +587,6 @@ private fun PlateViewfinderStage(
                         )
                 )
 
-                // Badge técnico superior esquerdo
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = BrandObsidian.copy(alpha = 0.78f),
@@ -337,7 +603,6 @@ private fun PlateViewfinderStage(
                     )
                 }
 
-                // Ação de remover foto no canto superior direito
                 val clearInteraction = remember { MutableInteractionSource() }
                 Surface(
                     onClick = onClearClick,
@@ -362,7 +627,6 @@ private fun PlateViewfinderStage(
                     }
                 }
 
-                // Atalho para refotografar no canto inferior direito
                 val retakeInteraction = remember { MutableInteractionSource() }
                 Surface(
                     onClick = onTakePhotoClick,
@@ -407,32 +671,26 @@ private fun PlateViewfinderStage(
                         onClick = onTakePhotoClick
                     )
             ) {
-                // Retículas ópticas minimalistas nos 4 cantos do visor
                 Canvas(modifier = Modifier.fillMaxSize().padding(18.dp)) {
                     val bracketLen = 18.dp.toPx()
                     val stroke = 2.dp.toPx()
                     val w = size.width
                     val h = size.height
 
-                    // Top-left
                     drawLine(reticleColor, Offset(0f, 0f), Offset(bracketLen, 0f), stroke, StrokeCap.Round)
                     drawLine(reticleColor, Offset(0f, 0f), Offset(0f, bracketLen), stroke, StrokeCap.Round)
-                    // Top-right
                     drawLine(reticleColor, Offset(w, 0f), Offset(w - bracketLen, 0f), stroke, StrokeCap.Round)
                     drawLine(reticleColor, Offset(w, 0f), Offset(w, bracketLen), stroke, StrokeCap.Round)
-                    // Bottom-left
                     drawLine(reticleColor, Offset(0f, h), Offset(bracketLen, h), stroke, StrokeCap.Round)
                     drawLine(reticleColor, Offset(0f, h), Offset(0f, h - bracketLen), stroke, StrokeCap.Round)
-                    // Bottom-right
                     drawLine(reticleColor, Offset(w, h), Offset(w - bracketLen, h), stroke, StrokeCap.Round)
                     drawLine(reticleColor, Offset(w, h), Offset(w, h - bracketLen), stroke, StrokeCap.Round)
                 }
 
-                // Composição assimétrica interna: identidade técnica no topo-esquerdo, ação na base
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(28.dp),
+                        .padding(26.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
@@ -513,7 +771,14 @@ private fun PlateViewfinderStage(
 @Composable
 private fun AnalysisResultSection(
     analysisState: AnalysisResultState,
-    insulinSettings: InsulinSettings
+    insulinSettings: InsulinSettings,
+    isSavingToFeed: Boolean,
+    isSavedToFeed: Boolean,
+    feedSaveError: String?,
+    onEditFoodClick: (Int) -> Unit,
+    onRemoveFoodClick: (Int) -> Unit,
+    onSaveToFeedClick: () -> Unit,
+    onOpenFeedClick: () -> Unit
 ) {
     AnimatedContent(
         targetState = analysisState,
@@ -564,7 +829,14 @@ private fun AnalysisResultSection(
             is AnalysisResultState.Success -> {
                 AnalysisSuccessView(
                     response = state.response,
-                    insulinSettings = insulinSettings
+                    insulinSettings = insulinSettings,
+                    isSavingToFeed = isSavingToFeed,
+                    isSavedToFeed = isSavedToFeed,
+                    feedSaveError = feedSaveError,
+                    onEditFoodClick = onEditFoodClick,
+                    onRemoveFoodClick = onRemoveFoodClick,
+                    onSaveToFeedClick = onSaveToFeedClick,
+                    onOpenFeedClick = onOpenFeedClick
                 )
             }
         }
@@ -574,10 +846,16 @@ private fun AnalysisResultSection(
 @Composable
 private fun AnalysisSuccessView(
     response: CarboAnalysisResponse,
-    insulinSettings: InsulinSettings
+    insulinSettings: InsulinSettings,
+    isSavingToFeed: Boolean,
+    isSavedToFeed: Boolean,
+    feedSaveError: String?,
+    onEditFoodClick: (Int) -> Unit,
+    onRemoveFoodClick: (Int) -> Unit,
+    onSaveToFeedClick: () -> Unit,
+    onOpenFeedClick: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        // Bloco principal de métrica: único painel elevado da seção de carboidratos
         CarboPanel {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -608,7 +886,21 @@ private fun AnalysisSuccessView(
             }
         }
 
-        // Decomposição dos alimentos usando linhas hairline e espaço negativo (anti-overuse de cards)
+        SaveMealToFeedBar(
+            isSaving = isSavingToFeed,
+            isSaved = isSavedToFeed,
+            errorMessage = feedSaveError,
+            onSaveClick = onSaveToFeedClick,
+            onOpenFeedClick = onOpenFeedClick
+        )
+
+        response.resolvedHealthRating?.let { rating ->
+            MealHealthAssessmentPanel(
+                rating = rating,
+                summary = response.healthSummary
+            )
+        }
+
         if (response.foods.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 HairlineSectionHeader(
@@ -618,11 +910,19 @@ private fun AnalysisSuccessView(
                     }
                 )
 
+                Text(
+                    text = "Toque no lápis para corrigir carboidratos ou remover um item antes de salvar.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
                 val totalReference = response.totalCarbsGrams.coerceAtLeast(1.0)
                 response.foods.forEachIndexed { index, food ->
                     FoodBreakdownRow(
                         food = food,
-                        carbShare = (food.carbsGrams / totalReference).toFloat().coerceIn(0f, 1f)
+                        carbShare = (food.carbsGrams / totalReference).toFloat().coerceIn(0f, 1f),
+                        onEditClick = { onEditFoodClick(index) },
+                        onRemoveClick = { onRemoveFoodClick(index) }
                     )
                     if (index < response.foods.lastIndex) {
                         HorizontalDivider(
@@ -634,139 +934,216 @@ private fun AnalysisSuccessView(
             }
         }
 
-        // Cálculo opcional de insulina rápida abaixo dos alimentos identificados
-        // (exibido somente quando ativado e configurado nas Configurações)
-        val estimatedInsulinUnits = insulinSettings.calculateRapidInsulinUnits(response.totalCarbsGrams)
-        if (estimatedInsulinUnits != null) {
-            RapidInsulinEstimateSection(
-                totalCarbsGrams = response.totalCarbsGrams,
-                estimatedUnits = estimatedInsulinUnits,
-                insulinSettings = insulinSettings
+        RapidInsulinEstimateCard(
+            totalCarbsGrams = response.totalCarbsGrams,
+            insulinSettings = insulinSettings
+        )
+    }
+}
+
+@Composable
+private fun EditDetectedFoodDialog(
+    nameInput: String,
+    portionInput: String,
+    carbsInput: String,
+    onNameChange: (String) -> Unit,
+    onPortionChange: (String) -> Unit,
+    onCarbsChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val isCarbsValid = carbsInput.replace(',', '.').toDoubleOrNull()?.let { it.isFinite() && it >= 0.0 } == true
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = CarboTheme.colors.panelSurface,
+        title = {
+            Text(
+                text = "Ajustar alimento",
+                style = MaterialTheme.typography.titleMedium
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LabeledFieldBlock(
+                    label = "Alimento",
+                    value = nameInput,
+                    onValueChange = onNameChange,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
+                )
+                LabeledFieldBlock(
+                    label = "Porção",
+                    value = portionInput,
+                    onValueChange = onPortionChange,
+                    placeholder = "Ex: 120g (3 colheres)"
+                )
+                LabeledFieldBlock(
+                    label = "Carboidratos",
+                    value = carbsInput,
+                    onValueChange = onCarbsChange,
+                    suffixText = "g",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                enabled = isCarbsValid
+            ) {
+                Text("Aplicar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    )
+}
+
+@Composable
+private fun SaveMealToFeedBar(
+    isSaving: Boolean,
+    isSaved: Boolean,
+    errorMessage: String?,
+    onSaveClick: () -> Unit,
+    onOpenFeedClick: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (isSaved) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+                    modifier = Modifier
+                        .weight(1.2f)
+                        .height(52.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.BookmarkAdded,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Salvo no feed",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+
+                TactileSecondaryButton(
+                    onClick = onOpenFeedClick,
+                    modifier = Modifier.weight(0.9f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AutoStories,
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Ver feed")
+                }
+            }
+        } else {
+            TactileSecondaryButton(
+                onClick = onSaveClick,
+                enabled = !isSaving,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.BookmarkAdd,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(if (isSaving) "Salvando no feed..." else "Salvar refeição no feed")
+            }
+        }
+
+        if (!errorMessage.isNullOrBlank()) {
+            Text(
+                text = errorMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
             )
         }
     }
 }
 
 /**
- * Seção de estimativa de insulina rápida exibida abaixo dos alimentos identificados
- * quando o recurso está ativado e configurado nas Configurações.
+ * Painel de classificação nutricional da refeição utilizando ícones vetoriais limpos
+ * e os tokens semânticos do Design System (sem emojis).
  */
 @Composable
-private fun RapidInsulinEstimateSection(
-    totalCarbsGrams: Double,
-    estimatedUnits: Double,
-    insulinSettings: InsulinSettings
+private fun MealHealthAssessmentPanel(
+    rating: MealHealthRating,
+    summary: String?
 ) {
-    val animatedUnits by animateFloatAsState(
-        targetValue = estimatedUnits.toFloat(),
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "rapid_insulin_units"
-    )
-    val ratioBadge = insulinSettings.formatRatioBadge()
-    val unitsFactorText = InsulinSettings.formatCompactDecimal(
-        insulinSettings.insulinUnits ?: InsulinSettings.DEFAULT_INSULIN_UNITS
-    )
-    val carbsFactorText = InsulinSettings.formatCompactDecimal(insulinSettings.carbsGrams ?: 0.0)
+    val visuals = rememberHealthRatingVisuals(rating)
+    val displaySummary = summary?.trim()?.takeIf { it.isNotEmpty() } ?: rating.defaultSummary
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        HairlineSectionHeader(
-            label = "Insulina rápida estimada",
-            trailing = ratioBadge?.let { badge ->
-                { MonoStatusBadge(text = badge, highlighted = true) }
-            }
-        )
-
-        CarboPanel {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "BASE DE CÁLCULO",
-                        style = CarboMonoStyles.eyebrow,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = formatGrams(animatedUnits.toDouble()),
-                            style = CarboMonoStyles.metricHero,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = "un",
-                            style = CarboMonoStyles.metricMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 5.dp)
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(42.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.Vaccines,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
-                }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = CarboTheme.colors.recessedSurface,
-                border = BorderStroke(1.dp, CarboTheme.colors.hairlineBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+    CarboPanel(
+        containerColor = visuals.containerColor,
+        borderColor = visuals.borderColor,
+        contentPadding = PaddingValues(18.dp)
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = visuals.icon,
+                contentDescription = null,
+                tint = visuals.accentColor,
+                modifier = Modifier.size(22.dp)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "${formatGrams(totalCarbsGrams)} g ÷ $carbsFactorText g × $unitsFactorText un = ${formatGrams(estimatedUnits)} un",
-                    style = CarboMonoStyles.metricSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-                )
-            }
-
-            HorizontalDivider(thickness = 1.dp, color = CarboTheme.colors.hairlineBorder)
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Info,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .padding(top = 1.dp)
-                        .size(15.dp)
+                    text = "QUALIDADE DA REFEIÇÃO",
+                    style = CarboMonoStyles.eyebrow,
+                    color = visuals.contentColor
                 )
                 Text(
-                    text = "Estimativa apenas como base para o seu cálculo. Não confie puramente no aplicativo e siga sempre a orientação médica.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = rating.label,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = visuals.contentColor
                 )
             }
         }
+
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = visuals.borderColor.copy(alpha = 0.7f)
+        )
+
+        Text(
+            text = displaySummary,
+            style = MaterialTheme.typography.bodySmall,
+            color = visuals.contentColor
+        )
     }
 }
 
 @Composable
 private fun FoodBreakdownRow(
     food: DetectedFood,
-    carbShare: Float
+    carbShare: Float,
+    onEditClick: () -> Unit,
+    onRemoveClick: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -796,7 +1173,7 @@ private fun FoodBreakdownRow(
                 )
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(8.dp))
 
             Text(
                 text = "${formatGrams(food.carbsGrams)} g",
@@ -807,9 +1184,32 @@ private fun FoodBreakdownRow(
                     MaterialTheme.colorScheme.onSurfaceVariant
                 }
             )
+
+            IconButton(
+                onClick = onEditClick,
+                modifier = Modifier.size(34.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Edit,
+                    contentDescription = "Ajustar ${food.name}",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
+
+            IconButton(
+                onClick = onRemoveClick,
+                modifier = Modifier.size(34.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.DeleteOutline,
+                    contentDescription = "Remover ${food.name}",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
         }
 
-        // Barra proporcional ultrafina de contribuição de carboidratos
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -830,10 +1230,6 @@ private fun FoodBreakdownRow(
     }
 }
 
-/**
- * Cria um arquivo temporário na pasta `cache/plates` do app e retorna sua URI segura
- * via [FileProvider] para o app de câmera salvar a foto capturada.
- */
 private fun createTempPlateImageUri(context: Context): Uri {
     val platesDir = File(context.cacheDir, "plates").apply { mkdirs() }
     val tempFile = File.createTempFile("plate_", ".jpg", platesDir)
@@ -852,12 +1248,18 @@ private fun formatGrams(value: Double): String =
 private fun HomeScreenIdlePreview() {
     CarboViewerTheme(darkTheme = false) {
         HomeScreenContent(
-            uiState = HomeUiState(),
+            uiState = HomeUiState(hasConfiguredApiKey = false),
             onOpenSettingsClick = {},
+            onOpenFeedClick = {},
             onTakePhotoClick = {},
             onPickImageClick = {},
             onAnalyzeClick = {},
             onMealWeightChange = {},
+            onMealObservationChange = {},
+            onSaveToFeedClick = {},
+            onFeedTitleInputChange = {},
+            onDismissSaveToFeedDialog = {},
+            onConfirmSaveToFeed = {},
             onClearClick = {}
         )
     }
@@ -871,16 +1273,19 @@ private fun HomeScreenSuccessDarkPreview() {
             HomeScreenContent(
                 uiState = HomeUiState(
                     mealWeightInput = "400",
+                    mealObservationInput = "Tem feijão por baixo da farofa",
                     analysisState = AnalysisResultState.Success(
                         CarboAnalysisResponse(
                             totalCarbsGrams = 56.0,
                             foods = listOf(
                                 DetectedFood("Arroz branco cozido", "150g (4 colheres de sopa)", 42.0),
-                                DetectedFood("Feijão carioca", "100g (1 concha média)", 14.0),
+                                DetectedFood("Feijão carioca (observação)", "100g (1 concha média)", 14.0),
                                 DetectedFood("Frango grelhado", "120g", 0.0)
                             ),
                             confidence = "alta",
-                            notes = "Estimativa calibrada pelo peso total informado."
+                            notes = "Estimativa calibrada pelo peso total informado e observação do feijão.",
+                            healthRating = "saudavel",
+                            healthSummary = "Refeição equilibrada, com boa combinação de proteína magra, fibras do feijão e carboidratos."
                         )
                     ),
                     insulinSettings = InsulinSettings(
@@ -890,12 +1295,44 @@ private fun HomeScreenSuccessDarkPreview() {
                     )
                 ),
                 onOpenSettingsClick = {},
+                onOpenFeedClick = {},
                 onTakePhotoClick = {},
                 onPickImageClick = {},
                 onAnalyzeClick = {},
                 onMealWeightChange = {},
+                onMealObservationChange = {},
+                onSaveToFeedClick = {},
+                onFeedTitleInputChange = {},
+                onDismissSaveToFeedDialog = {},
+                onConfirmSaveToFeed = {},
                 onClearClick = {}
             )
+        }
+    }
+}
+
+@Preview(name = "Classificações de Saúde — Light", showBackground = true)
+@Composable
+private fun MealHealthRatingsPreview() {
+    CarboViewerTheme(darkTheme = false) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                MealHealthAssessmentPanel(
+                    rating = MealHealthRating.HEALTHY,
+                    summary = "Boa presença de proteínas, fibras do feijão e porção equilibrada de arroz."
+                )
+                MealHealthAssessmentPanel(
+                    rating = MealHealthRating.MODERATE,
+                    summary = "Prato aceitável, porém com excesso de farofa e poucos vegetais."
+                )
+                MealHealthAssessmentPanel(
+                    rating = MealHealthRating.UNHEALTHY,
+                    summary = "Os 4 copos de refrigerante adicionam grande carga de açúcar simples à refeição."
+                )
+            }
         }
     }
 }

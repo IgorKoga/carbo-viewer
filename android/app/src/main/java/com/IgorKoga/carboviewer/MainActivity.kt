@@ -21,6 +21,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,9 +30,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.RestaurantMenu
 import androidx.compose.material.icons.outlined.Scale
@@ -55,11 +56,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.IgorKoga.carboviewer.data.local.ThemeSettingsStorage
 import com.IgorKoga.carboviewer.data.model.ThemeMode
 import com.IgorKoga.carboviewer.ui.calculator.CalculatorScreen
 import com.IgorKoga.carboviewer.ui.components.tactilePress
+import com.IgorKoga.carboviewer.ui.feed.FeedScreen
 import com.IgorKoga.carboviewer.ui.home.HomeScreen
 import com.IgorKoga.carboviewer.ui.plates.PlatesScreen
 import com.IgorKoga.carboviewer.ui.settings.SettingsScreen
@@ -109,6 +112,11 @@ private enum class MainTab(
         contentDescription = "Analisar prato por foto",
         icon = Icons.Outlined.PhotoCamera
     ),
+    FEED(
+        label = "Feed",
+        contentDescription = "Feed particular de refeições salvas",
+        icon = Icons.Outlined.AutoStories
+    ),
     PLATES(
         label = "Pratos",
         contentDescription = "Pratos salvos e repetição diária",
@@ -122,7 +130,7 @@ private enum class MainTab(
 }
 
 /**
- * Composable raiz que orquestra as 3 abas principais com Floating Pill Dock
+ * Composable raiz que orquestra as 4 abas principais com Floating Pill Dock
  * e a tela dedicada de Configurações.
  */
 @Composable
@@ -172,6 +180,13 @@ private fun CarboViewerApp(
                     when (tab) {
                         MainTab.PHOTO -> HomeScreen(
                             onOpenSettingsClick = { isSettingsOpen = true },
+                            onOpenFeedClick = { selectedTab = MainTab.FEED },
+                            modifier = Modifier.padding(innerPadding)
+                        )
+
+                        MainTab.FEED -> FeedScreen(
+                            onOpenSettingsClick = { isSettingsOpen = true },
+                            onGoToPhotoClick = { selectedTab = MainTab.PHOTO },
                             modifier = Modifier.padding(innerPadding)
                         )
 
@@ -206,7 +221,7 @@ private fun FloatingNavigationDock(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
@@ -272,9 +287,9 @@ private fun DockTabItem(
         label = "dock_pill_fg"
     )
 
-    Row(
+    Column(
         modifier = modifier
-            .height(48.dp)
+            .height(54.dp)
             .tactilePress(interactionSource)
             .clip(RoundedCornerShape(22.dp))
             .background(pillColor)
@@ -284,9 +299,9 @@ private fun DockTabItem(
                 role = Role.Tab,
                 onClick = onClick
             )
-            .padding(horizontal = 10.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         Icon(
             imageVector = tab.icon,
@@ -294,13 +309,14 @@ private fun DockTabItem(
             tint = contentColor,
             modifier = Modifier.size(20.dp)
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = tab.label,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = contentColor,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
